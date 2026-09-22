@@ -1,0 +1,24 @@
+{
+  "_help": "Every `every` words (when no chest unlocks) a random animation plays together with one random message. Add or remove messages freely. `animations` lists which built-in animations may appear; remove the ones you don't like. `leaderboard` shows a top-20 list of nicknames by words rated (set to false to hide it). Available animations: cowboy, rocket, confetti, skier, cat, ufo, dino, whale, snackrain, train, disco, balloon",
+  "every": 10,
+  "leaderboard": true,
+  "animations": ["cowboy", "rocket", "confetti", "skier", "cat", "ufo", "dino", "whale", "snackrain", "train", "disco", "balloon"],
+  "messages": [
+    "Keep going!",
+    "Yeehaw! 🤠",
+    "You're on fire 🔥",
+    "Science thanks you 🧪",
+    "Word wizard in the making 🧙",
+    "My thesis just smiled 😊",
+    "Lexical legend!",
+    "Vocabulary goes brrr",
+    "Look at you go!",
+    "Brain: fully stretched 🧠",
+    "Another ten down!",
+    "Unstoppable 🚂",
+    "Oida, stark! 💪",
+    "Leiwand! Keep it up",
+    "That was quick ⚡",
+    "Big brain energy"
+  ]
+}

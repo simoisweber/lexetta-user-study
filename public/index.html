@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Word Quest</title>
+  <meta name="description" content="Rate how difficult words are, unlock treasure chests.">
+  <meta name="theme-color" content="#fff4e4" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#1c1830" media="(prefers-color-scheme: dark)">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icon.svg">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body>
+  <div id="app">
+    <div class="boot"><div class="spinner" aria-label="Loading"></div></div>
+  </div>
+
+  <!-- Screens are cloned from these templates by app.js -->
+
+  <template id="tpl-auth">
+    <main class="screen auth">
+      <div class="auth-hero">
+        <div class="auth-chests" aria-hidden="true"></div>
+        <h1 class="title" data-bind="title"></h1>
+        <p class="lede">Rate words. Unlock treasure. Help a thesis happen.</p>
+      </div>
+      <div class="card auth-card">
+        <div class="tabs" role="tablist">
+          <button type="button" role="tab" class="tab" data-mode="register" aria-selected="true">I'm new</button>
+          <button type="button" role="tab" class="tab" data-mode="login" aria-selected="false">I have an account</button>
+        </div>
+        <form class="auth-form" novalidate>
+          <label class="field">
+            <span>Nickname</span>
+            <input name="username" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="24" required>
+          </label>
+          <label class="field">
+            <span>Password</span>
+            <input name="password" type="password" autocomplete="new-password" minlength="4" required>
+          </label>
+          <label class="field invite" hidden>
+            <span>Invite code</span>
+            <input name="invite" autocapitalize="off" autocorrect="off" spellcheck="false">
+          </label>
+          <p class="hint register-only">Pick something you'll remember. Your progress is saved, so you can continue later on any device.</p>
+          <p class="form-error" role="alert"></p>
+          <button class="btn primary big" type="submit"><span class="label">Start the quest</span></button>
+        </form>
+      </div>
+    </main>
+  </template>
+
+  <template id="tpl-intro">
+    <main class="screen intro">
+      <h1 class="title" data-bind="title"></h1>
+      <div class="card">
+        <div class="intro-text"></div>
+        <div class="intro-chests"></div>
+      </div>
+      <div class="card scale-preview">
+        <p class="eyebrow">The scale</p>
+        <ol class="scale-list"></ol>
+      </div>
+      <label class="consent card">
+        <input type="checkbox" name="consent">
+        <span class="consent-text"></span>
+      </label>
+      <div class="sticky-cta">
+        <button class="btn primary big go" type="button" disabled>Let's go!</button>
+      </div>
+    </main>
+  </template>
+
+  <template id="tpl-play">
+    <main class="screen play">
+      <header class="topbar">
+        <button class="icon-btn menu-btn" type="button" aria-label="Menu">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+          <span class="dot" hidden></span>
+        </button>
+        <div class="quest">
+          <div class="quest-row">
+            <span class="count"><b class="count-num">0</b> words</span>
+            <span class="quest-goal"></span>
+          </div>
+          <div class="bar" role="progressbar" aria-valuemin="0">
+            <div class="bar-fill"></div>
+          </div>
+        </div>
+        <div class="next-chest" aria-hidden="true"></div>
+      </header>
+
+      <section class="stage">
+        <article class="card sentence-card">
+          <div class="card-top">
+            <p class="question eyebrow"></p>
+            <button class="undo" type="button" hidden>↩ back</button>
+          </div>
+          <p class="sentence"></p>
+          <p class="previous" hidden></p>
+        </article>
+      </section>
+
+      <nav class="scale" aria-label="Difficulty"></nav>
+    </main>
+  </template>
+
+  <template id="tpl-sheet">
+    <div class="sheet-backdrop">
+      <section class="sheet" role="dialog" aria-modal="true">
+        <div class="sheet-handle"></div>
+        <header class="sheet-head">
+          <p class="sheet-user"></p>
+          <button class="icon-btn close" type="button" aria-label="Close">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+          </button>
+        </header>
+        <div class="tabs" role="tablist">
+          <button type="button" class="tab" data-tab="treasure" aria-selected="true">Treasure</button>
+          <button type="button" class="tab" data-tab="board" aria-selected="false">Leaderboard</button>
+          <button type="button" class="tab" data-tab="help" aria-selected="false">How it works</button>
+        </div>
+        <div class="sheet-body"></div>
+        <button class="btn ghost logout" type="button">Log out</button>
+      </section>
+    </div>
+  </template>
+
+  <div id="fx" aria-hidden="true"></div>
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <script src="/app.js" type="module"></script>
+</body>
+</html>

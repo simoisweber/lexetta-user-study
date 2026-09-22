@@ -1,0 +1,97 @@
+{
+  "_help": [
+    "Each chest unlocks once a participant has rated `at` words.",
+    "look: wood | silver | gold | diamond (only changes how the chest looks).",
+    "pick: 'one' draws ONE reward at random (weight = relative chance, default 1), 'all' gives every reward in the list.",
+    "A reward can have: emoji, title, text, media ({type: 'video' | 'image', src: '/rewards/<file>'}) and lottery: true (hands out a numbered lottery ticket).",
+    "Put media files in public/rewards/. Once someone has opened a chest their draw is fixed, but you can still fix typos in title/text: the page always shows the current wording for that reward id.",
+    "Keep reward ids stable after launch; they are what the database remembers."
+  ],
+
+  "chests": [
+    {
+      "id": "wood",
+      "at": 10,
+      "name": "Wooden Chest",
+      "look": "wood",
+      "pick": "one",
+      "rewards": [
+        {
+          "id": "hug",
+          "weight": 2,
+          "emoji": "🤗",
+          "title": "A big hug",
+          "text": "Redeemable in person. Never expires."
+        },
+        {
+          "id": "dog-video",
+          "weight": 2,
+          "emoji": "🐶",
+          "title": "Best wishes from my dog",
+          "text": "Woof! (Translation: thank you and keep going!)",
+          "media": { "type": "video", "src": "/rewards/dog.mp4" }
+        },
+        {
+          "id": "manner",
+          "weight": 1,
+          "emoji": "🧇",
+          "title": "A pack of Manner Schnitten",
+          "text": "Pick it up next time you see me."
+        }
+      ]
+    },
+    {
+      "id": "silver",
+      "at": 50,
+      "name": "Silver Chest",
+      "look": "silver",
+      "pick": "one",
+      "rewards": [
+        { "id": "mozartkugeln", "emoji": "🍫", "title": "Mozartkugeln", "text": "Very Austrian, very round. Pick them up next time you see me." },
+        { "id": "pombaeren",    "emoji": "🐻", "title": "A bag of Pombären", "text": "Crunchy bears, all yours. Pick them up next time you see me." },
+        { "id": "soletti",      "emoji": "🥨", "title": "Soletti Salzstangerl", "text": "The movie-night classic. Pick them up next time you see me." },
+        { "id": "almdudler",    "emoji": "🥤", "title": "A cold Almdudler", "text": "Wenn die kan Almdudler ham, geh i wieder ham. Pick it up next time you see me." },
+        { "id": "napoli",       "emoji": "🍬", "title": "Napoli Dragee Keksi", "text": "Colourful and dangerously addictive. Pick them up next time you see me." }
+      ]
+    },
+    {
+      "id": "gold",
+      "at": 100,
+      "name": "Golden Chest",
+      "look": "gold",
+      "pick": "all",
+      "rewards": [
+        {
+          "id": "lego-ticket",
+          "emoji": "🎟️",
+          "title": "Lottery ticket: super cute LEGO set",
+          "text": "You're in the draw! Your ticket number is below. The winner is drawn once the study is over.",
+          "lottery": true
+        },
+        { "id": "gold-snack", "emoji": "🍿", "title": "Snack of your choice", "text": "Tell me your favourite and I'll bring it." }
+      ]
+    },
+    {
+      "id": "diamond",
+      "at": 200,
+      "name": "Diamond Chest",
+      "look": "diamond",
+      "pick": "all",
+      "rewards": [
+        {
+          "id": "wraps",
+          "emoji": "🌯",
+          "title": "Invitation: wrap night at my place",
+          "text": "You, me, way too many wraps. Text me and we'll pick a date!"
+        },
+        {
+          "id": "lego-ticket-2",
+          "emoji": "🎟️",
+          "title": "Bonus lottery ticket",
+          "text": "A second ticket for the LEGO draw: your chances just doubled.",
+          "lottery": true
+        }
+      ]
+    }
+  ]
+}

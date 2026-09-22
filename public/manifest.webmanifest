@@ -1,0 +1,9 @@
+{
+  "name": "Word Quest",
+  "short_name": "Word Quest",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#fff4e4",
+  "theme_color": "#ff6b3d",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

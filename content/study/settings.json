@@ -1,0 +1,25 @@
+{
+  "title": "How hard is this word?",
+  "minimum": 100,
+  "target": 200,
+  "order": "shuffle",
+
+  "question": "How difficult is the highlighted word for you to understand in this sentence?",
+
+  "scale": [
+    { "value": 1, "label": "Very easy",      "hint": "I know this word very well" },
+    { "value": 2, "label": "Easy",           "hint": "I know this word" },
+    { "value": 3, "label": "Neutral",        "hint": "I'm not sure / I kind of get it" },
+    { "value": 4, "label": "Difficult",      "hint": "I can only guess what it means" },
+    { "value": 5, "label": "Very difficult", "hint": "I have no idea what it means" }
+  ],
+
+  "intro": [
+    "Hi! Thanks a lot for helping with my thesis 💛",
+    "You'll see sentences with one highlighted word. Tap how difficult that word is for you to understand in that sentence. Go with your gut feeling, there are no wrong answers.",
+    "At least 100 words make your answers count for the study. 200 would be amazing. You can stop and come back any time, your progress is saved.",
+    "Every few words there's a surprise, and at 10, 50, 100 and 200 words you get a treasure chest with a real reward inside 👀"
+  ],
+
+  "consent": "I agree that my answers are stored under my nickname and used in anonymised form for my thesis on lexical complexity."
+}

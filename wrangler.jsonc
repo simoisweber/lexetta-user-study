@@ -1,0 +1,30 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "lexetta-study",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-09-01",
+
+  // Serves public/ (the web app); everything under /api/ goes to the Worker.
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"]
+  },
+
+  // Lets the Worker import the editable study file as plain text.
+  "rules": [{ "type": "Text", "globs": ["**/*.tsv"], "fallthrough": true }],
+
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "lexetta-study",
+      // Paste the id printed by `npx wrangler d1 create lexetta-study` here.
+      "database_id": "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+    }
+  ],
+
+  // Your domain: uncomment and set the hostname (the domain must be on your Cloudflare account).
+  // "routes": [{ "pattern": "study.example.com", "custom_domain": true }],
+
+  "observability": { "enabled": true }
+}

@@ -1,0 +1,13 @@
+{
+  "name": "lexetta-study",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "node scripts/check-content.mjs",
+    "dev": "npm run check && wrangler d1 migrations apply lexetta-study --local && wrangler dev",
+    "deploy": "npm run check && wrangler d1 migrations apply lexetta-study --remote && wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.136.1"
+  }
+}
