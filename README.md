@@ -31,33 +31,53 @@ Things to keep in mind once the study is live:
 
 ## Deploy (one-time setup)
 
-Requires Node 18+.
+Do this on your **laptop**, not over SSH: `wrangler login` opens a browser and receives
+the login on `localhost` of the machine it runs on (see [Over SSH](#over-ssh) if you must).
+
+You need **Node.js 22 or newer** (`node -v`; get it from https://nodejs.org or `nvm install 22`).
 
 ```bash
+git clone git@github.com:simoisweber/lexetta-user-study.git
+cd lexetta-user-study
 npm install
-npx wrangler login                       # opens the browser, log into Cloudflare
-npx wrangler d1 create lexetta-study     # prints a database_id
+npm run setup
 ```
 
-1. Paste the `database_id` into `wrangler.jsonc`.
-2. In `wrangler.jsonc`, uncomment `routes` and put your (sub)domain, e.g. `study.yourdomain.at`.
-   The domain has to be on your Cloudflare account (DNS managed by Cloudflare); Wrangler
-   creates the DNS record and certificate for you.
-3. Set the admin password (anything long and random):
-   ```bash
-   npx wrangler secret put ADMIN_TOKEN
-   ```
-4. Optional: require an invite code for signing up (so strangers can't join):
-   ```bash
-   npx wrangler secret put INVITE_CODE
-   ```
-5. Deploy:
-   ```bash
-   npm run deploy
-   ```
+`npm run setup` walks you through everything and is safe to re-run:
 
-After that, every content change is just `npm run deploy` again (it also applies any new
-database migrations).
+1. logs you into Cloudflare (browser window: log in, click *Allow*),
+2. creates the `lexetta-study` database and writes its id into `wrangler.jsonc`,
+3. asks for the hostname, e.g. `study.yourdomain.at`, and writes it into `wrangler.jsonc`
+   (the domain has to be on your Cloudflare account; Cloudflare creates the DNS record and
+   certificate. Leave it empty to use the free `*.workers.dev` address),
+4. deploys (answer `y` when asked to apply the database migrations),
+5. generates the admin token and **prints it once**. Put it in your password manager,
+6. optionally sets an invite code that people need to sign up.
+
+Then commit the updated `wrangler.jsonc` (the database id is not a secret):
+
+```bash
+git commit -am "Configure Cloudflare database and domain" && git push
+```
+
+From then on, every change (content, rewards, code) goes live with:
+
+```bash
+npm run deploy
+```
+
+Lost the admin token? `npm run setup` again and answer `y` to replacing it. To change the
+invite code: `npx wrangler secret put INVITE_CODE` (remove it with `npx wrangler secret delete INVITE_CODE`).
+
+### Over SSH
+
+If you have to run it on a remote machine, either
+
+- forward wrangler's login callback port when connecting: `ssh -L 8976:localhost:8976 <server>`,
+  run `npx wrangler login`, and open the printed URL in your laptop's browser, or
+- skip the browser login: create an API token at https://dash.cloudflare.com/profile/api-tokens
+  (template *Edit Cloudflare Workers*, plus *Account → D1 → Edit*) and
+  `export CLOUDFLARE_API_TOKEN=<token>` before `npm run setup`.
 
 ## Admin
 
@@ -80,8 +100,11 @@ npx wrangler d1 export lexetta-study --remote --output backup.sql
 ## Local development
 
 ```bash
-npm run dev     # http://localhost:8787, local database, admin token "dev-admin" (from .dev.vars)
+npm run dev     # http://localhost:8787 with a local database; admin token: dev-admin
 ```
+
+The local database lives in `.wrangler/` and is separate from the live one. `.dev.vars`
+(local-only secrets) is created from `.dev.vars.example` on the first run.
 
 `wrangler dev` needs glibc ≥ 2.35, so it runs on any recent macOS/Linux laptop but not on
 older servers like RHEL 8. Deploying works everywhere.

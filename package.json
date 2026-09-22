@@ -2,8 +2,13 @@
   "name": "lexetta-study",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
+    "setup": "node scripts/setup.mjs",
     "check": "node scripts/check-content.mjs",
+    "predev": "node -e \"const f=require('fs');f.existsSync('.dev.vars')||f.copyFileSync('.dev.vars.example','.dev.vars')\"",
     "dev": "npm run check && wrangler d1 migrations apply lexetta-study --local && wrangler dev",
     "deploy": "npm run check && wrangler d1 migrations apply lexetta-study --remote && wrangler deploy"
   },
