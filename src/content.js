@@ -18,14 +18,30 @@ export function findWord(sentence, word, occurrence = 1) {
   return null;
 }
 
-// items.tsv: header row with columns id, sentence, word and optionally occurrence.
-export function parseItems(tsv) {
+// Each part file (content/study/part1.tsv, part2.tsv): header row with columns id, sentence, word and
+// optionally occurrence. Ids get the part name as prefix, so the same file can be used for several parts.
+export const PARTS = ["part1", "part2"];
+export const PART_SIZE = 100;
+
+export function parseParts(tsvs) {
+  const errors = [];
+  const parts = PARTS.map((name, i) => {
+    const r = parseItems(tsvs[i], name);
+    errors.push(...r.errors);
+    if (r.items.length !== PART_SIZE) errors.push(`${name}.tsv: needs exactly ${PART_SIZE} items, has ${r.items.length}`);
+    return r.items;
+  });
+  return { parts, items: parts.flat(), errors };
+}
+
+export function parseItems(tsv, part) {
+  const file = `${part}.tsv`;
   const errors = [];
   const lines = tsv.replace(/^\uFEFF/, "").split(/\r?\n/);
   const header = lines[0].split("\t").map((h) => h.trim().toLowerCase());
   const col = (name) => header.indexOf(name);
   for (const need of ["id", "sentence", "word"]) {
-    if (col(need) < 0) errors.push(`items.tsv: header is missing the "${need}" column`);
+    if (col(need) < 0) errors.push(`${file}: header is missing the "${need}" column`);
   }
   if (errors.length) return { items: [], errors };
 
@@ -34,7 +50,7 @@ export function parseItems(tsv) {
   lines.slice(1).forEach((line, i) => {
     if (!line.trim() || line.startsWith("#")) return;
     const cells = line.split("\t");
-    const where = `items.tsv line ${i + 2}`;
+    const where = `${file} line ${i + 2}`;
     const id = (cells[col("id")] || "").trim();
     const sentence = (cells[col("sentence")] || "").trim();
     const word = (cells[col("word")] || "").trim();
@@ -44,9 +60,9 @@ export function parseItems(tsv) {
     const span = findWord(sentence, word, occurrence);
     if (!span) return errors.push(`${where}: "${word}" (occurrence ${occurrence}) not found in the sentence`);
     seen.add(id);
-    items.push({ id, sentence, word, start: span.start, end: span.end });
+    items.push({ id: `${part}/${id}`, sentence, word, start: span.start, end: span.end });
   });
-  if (!items.length) errors.push("items.tsv: no items");
+  if (!items.length) errors.push(`${file}: no items`);
   return { items, errors };
 }
 
@@ -54,7 +70,7 @@ export function checkSettings(s, itemCount) {
   const errors = [];
   if (!Number.isInteger(s.minimum) || s.minimum < 1) errors.push("settings.json: minimum must be a positive integer");
   if (!Number.isInteger(s.target) || s.target < s.minimum) errors.push("settings.json: target must be an integer >= minimum");
-  if (itemCount < s.target) errors.push(`settings.json: target is ${s.target} but items.tsv only has ${itemCount} items`);
+  if (itemCount < s.target) errors.push(`settings.json: target is ${s.target} but the part files only have ${itemCount} items`);
   if (!["shuffle", "fixed"].includes(s.order)) errors.push('settings.json: order must be "shuffle" or "fixed"');
   if (!Array.isArray(s.scale) || s.scale.length < 2) errors.push("settings.json: scale needs at least 2 entries");
   else if (new Set(s.scale.map((x) => x.value)).size !== s.scale.length || s.scale.some((x) => !Number.isInteger(x.value)))

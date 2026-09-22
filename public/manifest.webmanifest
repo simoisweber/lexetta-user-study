@@ -1,6 +1,6 @@
 {
-  "name": "Word Quest",
-  "short_name": "Word Quest",
+  "name": "Wörterjagd",
+  "short_name": "Wörterjagd",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#fff4e4",

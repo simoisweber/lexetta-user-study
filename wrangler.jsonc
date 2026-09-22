@@ -19,12 +19,12 @@
       "binding": "DB",
       "database_name": "lexetta-study",
       // Paste the id printed by `npx wrangler d1 create lexetta-study` here.
-      "database_id": "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+      "database_id": "f05ad4dd-bd19-42c6-896c-86abbbd23f64"
     }
   ],
 
   // Your domain: uncomment and set the hostname (the domain must be on your Cloudflare account).
-  // "routes": [{ "pattern": "study.example.com", "custom_domain": true }],
+  "routes": [{ "pattern": "fluidread.com", "custom_domain": true }],
 
   "observability": { "enabled": true }
 }

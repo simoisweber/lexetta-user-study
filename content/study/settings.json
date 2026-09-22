@@ -1,25 +1,25 @@
 {
-  "title": "How hard is this word?",
+  "title": "Wie schwer ist das Wort?",
   "minimum": 100,
   "target": 200,
   "order": "shuffle",
 
-  "question": "How difficult is the highlighted word for you to understand in this sentence?",
+  "question": "Wie schwer ist das markierte Wort in diesem Satz für dich zu verstehen?",
 
   "scale": [
-    { "value": 1, "label": "Very easy",      "hint": "I know this word very well" },
-    { "value": 2, "label": "Easy",           "hint": "I know this word" },
-    { "value": 3, "label": "Neutral",        "hint": "I'm not sure / I kind of get it" },
-    { "value": 4, "label": "Difficult",      "hint": "I can only guess what it means" },
-    { "value": 5, "label": "Very difficult", "hint": "I have no idea what it means" }
+    { "value": 1, "label": "Sehr leicht", "hint": "Das Wort kenn ich richtig gut" },
+    { "value": 2, "label": "Leicht",      "hint": "Das Wort kenn ich" },
+    { "value": 3, "label": "Neutral",     "hint": "Bin mir nicht sicher / versteh's so halbwegs" },
+    { "value": 4, "label": "Schwer",      "hint": "Ich kann nur raten, was es heißt" },
+    { "value": 5, "label": "Sehr schwer", "hint": "Keine Ahnung, was das heißt" }
   ],
 
   "intro": [
-    "Hi! Thanks a lot for helping with my thesis 💛",
-    "You'll see sentences with one highlighted word. Tap how difficult that word is for you to understand in that sentence. Go with your gut feeling, there are no wrong answers.",
-    "At least 100 words make your answers count for the study. 200 would be amazing. You can stop and come back any time, your progress is saved.",
-    "Every few words there's a surprise, and at 10, 50, 100 and 200 words you get a treasure chest with a real reward inside 👀"
+    "Hallo! Danke dir vielmals, dass du mir bei meiner Bachelorarbeit hilfst 💛",
+    "Du siehst gleich englische Sätze, in denen jeweils ein Wort markiert ist. Tipp an, wie schwer dieses Wort in dem Satz für dich zu verstehen ist. Hör einfach auf dein Bauchgefühl, falsche Antworten gibt's keine.",
+    "Ab 100 Wörtern zählen deine Antworten für die Studie, 200 wären der Wahnsinn. Du kannst jederzeit aufhören und später weitermachen, dein Fortschritt bleibt gespeichert.",
+    "Zwischendurch gibt's immer wieder kleine Überraschungen, und bei 10, 50, 100 und 200 Wörtern wartet eine Schatztruhe mit einer echten Belohnung auf dich 👀"
   ],
 
-  "consent": "I agree that my answers are stored under my nickname and used in anonymised form for my thesis on lexical complexity."
+  "consent": "Ich bin einverstanden, dass meine Antworten unter meinem Nickname gespeichert und anonymisiert für eine Bachelorarbeit über lexikalische Komplexität verwendet werden."
 }

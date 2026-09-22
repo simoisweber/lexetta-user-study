@@ -13,8 +13,8 @@ Study content and rewards are kept apart on purpose:
 
 | File | What it controls |
 | --- | --- |
-| `content/study/items.tsv` | The sentences. Columns: `id`, `sentence`, `word`, optional `occurrence` (which match of the word to highlight if it appears more than once, default 1). Tab-separated; works with Excel/Sheets "save as TSV". Lines starting with `#` are ignored. |
-| `content/study/settings.json` | Minimum (100) / target (200), order (`shuffle` = own random order per person, `fixed` = file order), the question, scale labels, intro text, consent text. |
+| `content/study/part1.tsv`, `part2.tsv` | The sentences, exactly 100 per file. Everyone does all of part 1 before part 2; within a part the order follows `order` in settings.json. Ids are stored as `part1/<id>`, so both files may contain the same ids. Columns: `id`, `sentence`, `word`, optional `occurrence` (which match of the word to highlight if it appears more than once, default 1). Tab-separated; works with Excel/Sheets "save as TSV". Lines starting with `#` are ignored. |
+| `content/study/settings.json` | Minimum (100) / target (200), order (`shuffle` = own random order per person within each part, `fixed` = file order), the question, scale labels, intro text, consent text. |
 | `content/motivation/chests.json` | Chests: when they unlock (`at`), name, look, and what's inside (see `_help` in the file). |
 | `content/motivation/cheers.json` | The messages every 10 words, which animations may play, leaderboard on/off. |
 | `public/rewards/` | Media for rewards, e.g. `public/rewards/dog.mp4` (keep videos short and small, max 25 MB; phones like H.264 MP4). |

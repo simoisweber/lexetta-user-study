@@ -1,6 +1,6 @@
 // Validates everything in content/ before dev/deploy: `npm run check`.
 import { readFileSync, existsSync } from "node:fs";
-import { parseItems, checkSettings, checkChests, checkCheers } from "../src/content.js";
+import { PARTS, parseParts, checkSettings, checkChests, checkCheers } from "../src/content.js";
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 const readJson = (p) => {
@@ -12,7 +12,7 @@ const readJson = (p) => {
   }
 };
 
-const { items, errors } = parseItems(read("content/study/items.tsv"));
+const { items, errors } = parseParts(PARTS.map((p) => read(`content/study/${p}.tsv`)));
 const settings = readJson("content/study/settings.json");
 const chests = readJson("content/motivation/chests.json");
 const cheers = readJson("content/motivation/cheers.json");

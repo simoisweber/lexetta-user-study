@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="en">
+<html lang="de">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
-  <title>Study Admin</title>
+  <title>Studien-Admin</title>
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/app.css">
@@ -28,39 +28,39 @@
 </head>
 <body>
   <main class="admin">
-    <h1 class="title">Study admin</h1>
+    <h1 class="title">Studien-Admin</h1>
 
     <form class="card row" id="login">
-      <label class="field"><span>Admin token</span><input name="token" type="password" autocomplete="current-password"></label>
-      <button class="btn primary" type="submit">Load</button>
+      <label class="field"><span>Admin-Token</span><input name="token" type="password" autocomplete="current-password"></label>
+      <button class="btn primary" type="submit">Laden</button>
     </form>
 
     <div id="content" hidden>
       <div class="stats" id="stats"></div>
 
       <div class="card row" style="margin-top:14px">
-        <a class="btn primary" id="csv" href="#">⬇ Download annotations (CSV)</a>
-        <button class="btn" id="refresh" type="button">↻ Refresh</button>
+        <a class="btn primary" id="csv" href="#">⬇ Annotationen herunterladen (CSV)</a>
+        <button class="btn" id="refresh" type="button">↻ Aktualisieren</button>
       </div>
 
       <section class="card" style="margin-top:14px">
-        <p class="eyebrow">Participants & rewards to hand out</p>
+        <p class="eyebrow">Teilnehmende &amp; Belohnungen zum Verteilen</p>
         <div class="scroll"><table id="users"></table></div>
       </section>
 
       <section class="card" style="margin-top:14px">
-        <p class="eyebrow">LEGO lottery</p>
+        <p class="eyebrow">LEGO-Verlosung</p>
         <p class="hint" id="ticket-count"></p>
         <div class="winner" id="winner"></div>
-        <button class="btn primary big" id="draw" type="button">🎲 Draw a winner</button>
+        <button class="btn primary big" id="draw" type="button">🎲 Gewinnlos ziehen</button>
       </section>
 
       <form class="card" id="reset" style="margin-top:14px">
-        <p class="eyebrow">Reset someone's password</p>
+        <p class="eyebrow">Passwort zurücksetzen</p>
         <div class="row" style="margin-top:10px">
           <label class="field"><span>Nickname</span><input name="username"></label>
-          <label class="field"><span>New password</span><input name="password"></label>
-          <button class="btn" type="submit">Reset</button>
+          <label class="field"><span>Neues Passwort</span><input name="password"></label>
+          <button class="btn" type="submit">Zurücksetzen</button>
         </div>
         <p class="hint" id="reset-msg"></p>
       </form>
@@ -99,21 +99,21 @@
       const users = data.users;
       const total = users.reduce((s, u) => s + u.count, 0);
       $("#stats").innerHTML = [
-        [users.length, "participants"],
-        [users.filter((u) => u.count >= data.minimum).length, `valid (≥ ${data.minimum})`],
-        [users.filter((u) => u.count >= data.target).length, `finished (≥ ${data.target})`],
-        [total, "annotations"],
+        [users.length, "Teilnehmende"],
+        [users.filter((u) => u.count >= data.minimum).length, `gültig (≥ ${data.minimum})`],
+        [users.filter((u) => u.count >= data.target).length, `fertig (≥ ${data.target})`],
+        [total, "Annotationen"],
       ].map(([n, l]) => `<div class="card stat"><b>${n}</b><span>${l}</span></div>`).join("");
 
-      $("#users").innerHTML = `<tr><th>Nickname</th><th>Words</th><th>Last active (UTC)</th><th>Rewards won</th></tr>` +
+      $("#users").innerHTML = `<tr><th>Nickname</th><th>Wörter</th><th>Zuletzt aktiv (UTC)</th><th>Gewonnene Belohnungen</th></tr>` +
         users.map((u) => `<tr>
-          <td><b>${esc(u.username)}</b>${u.consent_at ? "" : ' <span class="pill">no consent</span>'}</td>
-          <td>${u.count} ${u.count >= data.target ? '<span class="pill done">done</span>' : u.count >= data.minimum ? '<span class="pill ok">valid</span>' : ""}</td>
+          <td><b>${esc(u.username)}</b>${u.consent_at ? "" : ' <span class="pill">keine Einwilligung</span>'}</td>
+          <td>${u.count} ${u.count >= data.target ? '<span class="pill done">fertig</span>' : u.count >= data.minimum ? '<span class="pill ok">gültig</span>' : ""}</td>
           <td>${esc(u.last_active || "–")}</td>
           <td>${u.rewards.length ? `<ul class="rew">${u.rewards.map((r) => `<li>${esc(r.emoji)} ${esc(r.title)}${r.ticket ? ` (#${r.ticket})` : ""}</li>`).join("")}</ul>` : "–"}</td>
         </tr>`).join("");
 
-      $("#ticket-count").textContent = `${data.tickets.length} tickets from ${new Set(data.tickets.map((t) => t.user_id)).size} people`;
+      $("#ticket-count").textContent = `${data.tickets.length} Lose von ${new Set(data.tickets.map((t) => t.user_id)).size} Personen`;
       $("#draw").disabled = !data.tickets.length;
     }
 
@@ -142,7 +142,7 @@
       e.preventDefault();
       try {
         await call("/api/admin/reset-password", { username: e.target.username.value, password: e.target.password.value });
-        $("#reset-msg").textContent = "Done. They can log in with the new password now.";
+        $("#reset-msg").textContent = "Erledigt. Mit dem neuen Passwort kann man sich jetzt anmelden.";
       } catch (err) {
         $("#reset-msg").textContent = err.message;
       }

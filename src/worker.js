@@ -1,10 +1,11 @@
-import itemsTsv from "../content/study/items.tsv";
+import part1Tsv from "../content/study/part1.tsv";
+import part2Tsv from "../content/study/part2.tsv";
 import settings from "../content/study/settings.json";
 import chestsConfig from "../content/motivation/chests.json";
 import cheers from "../content/motivation/cheers.json";
-import { parseItems } from "./content.js";
+import { parseParts } from "./content.js";
 
-const { items: ITEMS } = parseItems(itemsTsv);
+const { parts: PARTS, items: ITEMS } = parseParts([part1Tsv, part2Tsv]);
 const ITEM_BY_ID = new Map(ITEMS.map((it) => [it.id, it]));
 const CHESTS = [...chestsConfig.chests].sort((a, b) => a.at - b.at);
 const SCALE_VALUES = new Set(settings.scale.map((s) => s.value));
@@ -48,12 +49,12 @@ function timingSafeEqual(a, b) {
 async function readJson(request) {
   // Requiring a JSON content type means plain cross-site form posts can't hit the API (CSRF).
   if (!(request.headers.get("content-type") || "").includes("application/json")) {
-    throw new HttpError(415, "Expected JSON");
+    throw new HttpError(415, "JSON erwartet");
   }
   try {
     return await request.json();
   } catch {
-    throw new HttpError(400, "Invalid JSON");
+    throw new HttpError(400, "Ungültiges JSON");
   }
 }
 
@@ -67,7 +68,8 @@ function sessionCookie(request, token, maxAge) {
   return `sid=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure}`;
 }
 
-// Deterministic per-user shuffle, so everyone gets their own order but it never changes for them.
+// Part 1 comes before part 2; within each part a deterministic per-user shuffle, so everyone gets
+// their own order but it never changes for them.
 function orderFor(userId) {
   if (settings.order === "fixed") return ITEMS;
   let seed = 0;
@@ -78,12 +80,14 @@ function orderFor(userId) {
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
-  const order = [...ITEMS];
-  for (let i = order.length - 1; i > 0; i--) {
-    const j = Math.floor(rand() * (i + 1));
-    [order[i], order[j]] = [order[j], order[i]];
-  }
-  return order;
+  return PARTS.flatMap((part) => {
+    const order = [...part];
+    for (let i = order.length - 1; i > 0; i--) {
+      const j = Math.floor(rand() * (i + 1));
+      [order[i], order[j]] = [order[j], order[i]];
+    }
+    return order;
+  });
 }
 
 const publicItem = (it) => it && { id: it.id, sentence: it.sentence, word: it.word, start: it.start, end: it.end };
@@ -101,7 +105,7 @@ async function currentUser(request, env) {
 
 async function requireUser(request, env) {
   const user = await currentUser(request, env);
-  if (!user) throw new HttpError(401, "Please log in");
+  if (!user) throw new HttpError(401, "Bitte meld dich an");
   return user;
 }
 
@@ -115,7 +119,7 @@ async function startSession(request, env, userId) {
 function cleanUsername(raw) {
   const username = String(raw || "").trim().replace(/\s+/g, " ");
   if (!/^[\p{L}\p{N}_. -]{2,24}$/u.test(username)) {
-    throw new HttpError(422, "Nickname: 2–24 letters, numbers, spaces, dots, dashes or underscores");
+    throw new HttpError(422, "Nickname: 2–24 Zeichen, erlaubt sind Buchstaben, Zahlen, Leerzeichen, Punkte, Binde- und Unterstriche");
   }
   return username;
 }
@@ -124,9 +128,9 @@ async function register(request, env) {
   const body = await readJson(request);
   const username = cleanUsername(body.username);
   const password = String(body.password || "");
-  if (password.length < 4) throw new HttpError(422, "Password needs at least 4 characters");
+  if (password.length < 4) throw new HttpError(422, "Das Passwort braucht mindestens 4 Zeichen");
   if (env.INVITE_CODE && String(body.invite || "").trim().toLowerCase() !== env.INVITE_CODE.trim().toLowerCase()) {
-    throw new HttpError(403, "That invite code is not right");
+    throw new HttpError(403, "Der Einladungscode stimmt nicht");
   }
   const id = crypto.randomUUID();
   const salt = randomHex(16);
@@ -135,7 +139,7 @@ async function register(request, env) {
     await env.DB.prepare(`INSERT INTO users (id, username, pw_hash, pw_salt) VALUES (?, ?, ?, ?)`)
       .bind(id, username, pwHash, salt).run();
   } catch (e) {
-    if (String(e.message).includes("UNIQUE")) throw new HttpError(409, "That nickname is taken. Try logging in instead?");
+    if (String(e.message).includes("UNIQUE")) throw new HttpError(409, "Den Nickname gibt's schon. Wolltest du dich vielleicht anmelden?");
     throw e;
   }
   return json({ ok: true }, 200, { "set-cookie": await startSession(request, env, id) });
@@ -147,7 +151,7 @@ async function login(request, env) {
     .bind(String(body.username || "").trim().replace(/\s+/g, " ")).first();
   // Hash even for unknown users so response time doesn't reveal which nicknames exist.
   const hash = await hashPassword(String(body.password || ""), user ? user.pw_salt : "00".repeat(16));
-  if (!user || !timingSafeEqual(hash, user.pw_hash)) throw new HttpError(401, "Nickname or password is wrong");
+  if (!user || !timingSafeEqual(hash, user.pw_hash)) throw new HttpError(401, "Nickname oder Passwort stimmt nicht");
   return json({ ok: true }, 200, { "set-cookie": await startSession(request, env, user.id) });
 }
 
@@ -207,9 +211,9 @@ async function annotate(request, env) {
   const user = await requireUser(request, env);
   const body = await readJson(request);
   const item = ITEM_BY_ID.get(String(body.item_id));
-  if (!item) throw new HttpError(422, "Unknown item");
+  if (!item) throw new HttpError(422, "Unbekannter Eintrag");
   const rating = Number(body.rating);
-  if (!SCALE_VALUES.has(rating)) throw new HttpError(422, "Invalid rating");
+  if (!SCALE_VALUES.has(rating)) throw new HttpError(422, "Ungültige Bewertung");
   const rt = Number.isFinite(body.rt_ms) ? Math.max(0, Math.min(Math.round(body.rt_ms), 3_600_000)) : null;
   await env.DB.prepare(
     `INSERT INTO annotations (user_id, item_id, rating, rt_ms, sentence, word, word_start) VALUES (?, ?, ?, ?, ?, ?, ?)
@@ -224,7 +228,7 @@ async function undo(request, env) {
   const last = await env.DB.prepare(
     `SELECT item_id, rating FROM annotations WHERE user_id = ? ORDER BY rowid DESC LIMIT 1`
   ).bind(user.id).first();
-  if (!last) throw new HttpError(409, "Nothing to undo");
+  if (!last) throw new HttpError(409, "Da gibt's nichts zum Rückgängigmachen");
   await env.DB.prepare(`DELETE FROM annotations WHERE user_id = ? AND item_id = ?`).bind(user.id, last.item_id).run();
   const state = await progress(env, user);
   const item = ITEM_BY_ID.get(last.item_id);
@@ -246,9 +250,9 @@ function draw(chest) {
 async function openChest(request, env, chestId) {
   const user = await requireUser(request, env);
   const chest = CHESTS.find((c) => c.id === chestId);
-  if (!chest) throw new HttpError(404, "No such chest");
+  if (!chest) throw new HttpError(404, "Diese Truhe gibt's nicht");
   const { n } = await env.DB.prepare(`SELECT COUNT(*) AS n FROM annotations WHERE user_id = ?`).bind(user.id).first();
-  if (n < chest.at) throw new HttpError(403, `Rate ${chest.at - n} more words to open this chest`);
+  if (n < chest.at) throw new HttpError(403, `Bewerte noch ${chest.at - n} Wörter, dann kannst du die Truhe öffnen`);
 
   const snapshot = draw(chest).map((r) => ({ id: r.id, emoji: r.emoji, title: r.title, text: r.text, media: r.media, lottery: !!r.lottery }));
   // DO NOTHING keeps the first draw if the chest was already opened (e.g. double tap, second device).
@@ -299,7 +303,7 @@ function publicConfig(env) {
 function requireAdmin(request, env) {
   const auth = request.headers.get("authorization") || "";
   const token = auth.startsWith("Bearer ") ? auth.slice(7) : new URL(request.url).searchParams.get("token") || "";
-  if (!env.ADMIN_TOKEN || !timingSafeEqual(token, env.ADMIN_TOKEN)) throw new HttpError(401, "Admin token required");
+  if (!env.ADMIN_TOKEN || !timingSafeEqual(token, env.ADMIN_TOKEN)) throw new HttpError(401, "Admin-Token erforderlich");
 }
 
 async function adminOverview(request, env) {
@@ -357,9 +361,9 @@ async function adminResetPassword(request, env) {
   requireAdmin(request, env);
   const body = await readJson(request);
   const password = String(body.password || "");
-  if (password.length < 4) throw new HttpError(422, "Password needs at least 4 characters");
+  if (password.length < 4) throw new HttpError(422, "Das Passwort braucht mindestens 4 Zeichen");
   const user = await env.DB.prepare(`SELECT id FROM users WHERE username = ?`).bind(String(body.username || "").trim()).first();
-  if (!user) throw new HttpError(404, "No such user");
+  if (!user) throw new HttpError(404, "Diesen Nickname gibt's nicht");
   const salt = randomHex(16);
   await env.DB.batch([
     env.DB.prepare(`UPDATE users SET pw_hash = ?, pw_salt = ? WHERE id = ?`).bind(await hashPassword(password, salt), salt, user.id),
@@ -387,7 +391,7 @@ async function route(request, env) {
   if (m === "GET" && pathname === "/api/admin/overview") return adminOverview(request, env);
   if (m === "GET" && pathname === "/api/admin/annotations.csv") return adminCsv(request, env);
   if (m === "POST" && pathname === "/api/admin/reset-password") return adminResetPassword(request, env);
-  throw new HttpError(404, "Not found");
+  throw new HttpError(404, "Nicht gefunden");
 }
 
 export default {
@@ -398,7 +402,7 @@ export default {
     } catch (e) {
       if (e instanceof HttpError) return json({ error: e.message }, e.status);
       console.error(e);
-      return json({ error: "Something went wrong on the server" }, 500);
+      return json({ error: "Am Server ist was schiefgelaufen" }, 500);
     }
   },
 };

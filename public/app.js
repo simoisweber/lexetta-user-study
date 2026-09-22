@@ -1,4 +1,4 @@
-// Word Quest: the participant-facing app. Plain JS, no build step.
+// Wörterjagd: the participant-facing app. Plain JS, no build step.
 // All wording for the study comes from /api/config (content/study/settings.json),
 // chest names and cheer messages from content/motivation/.
 
@@ -28,10 +28,10 @@ async function api(path, body) {
       body: JSON.stringify(body),
     });
   } catch {
-    throw new ApiError(0, "No connection. Check your internet and try again.");
+    throw new ApiError(0, "Keine Verbindung. Schau, ob dein Internet geht, und probier's nochmal.");
   }
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new ApiError(res.status, data.error || `Something went wrong (${res.status})`);
+  if (!res.ok) throw new ApiError(res.status, data.error || `Da ist was schiefgelaufen (${res.status})`);
   return data;
 }
 
@@ -97,7 +97,7 @@ async function boot() {
     config = await api("/api/config");
   } catch (e) {
     app.innerHTML = `<main class="screen auth"><div class="card"><p>${esc(e.message)}</p>
-      <button class="btn primary big" onclick="location.reload()">Try again</button></div></main>`;
+      <button class="btn primary big" onclick="location.reload()">Nochmal probieren</button></div></main>`;
     return;
   }
   document.title = config.title;
@@ -125,7 +125,7 @@ function showAuth() {
     invite.hidden = !(m === "register" && config.needsInvite);
     $(".register-only", root).hidden = m !== "register";
     form.password.autocomplete = m === "register" ? "new-password" : "current-password";
-    $(".label", root).textContent = m === "register" ? "Start the quest" : "Continue my quest";
+    $(".label", root).textContent = m === "register" ? "Los geht's" : "Weiterspielen";
     $(".form-error", root).textContent = "";
   }
   $$(".tab", root).forEach((t) => t.addEventListener("click", () => setMode(t.dataset.mode)));
@@ -137,8 +137,8 @@ function showAuth() {
     const err = $(".form-error", root);
     err.textContent = "";
     const body = { username: form.username.value, password: form.password.value, invite: form.invite.value };
-    if (!body.username.trim()) return (err.textContent = "Pick a nickname first");
-    if (body.password.length < 4) return (err.textContent = "Password needs at least 4 characters");
+    if (!body.username.trim()) return (err.textContent = "Such dir zuerst einen Nickname aus");
+    if (body.password.length < 4) return (err.textContent = "Das Passwort braucht mindestens 4 Zeichen");
     btn.disabled = true;
     const label = btn.innerHTML;
     btn.innerHTML = `<div class="spinner"></div>`;
@@ -171,7 +171,7 @@ function showIntro() {
   const root = mount("tpl-intro");
   $(".intro-text", root).innerHTML = introHtml();
   $(".intro-chests", root).innerHTML = config.chests
-    .map((c) => `<div>${chestSvg(c.look)}<small>${c.at} words</small></div>`).join("");
+    .map((c) => `<div>${chestSvg(c.look)}<small>${c.at} Wörter</small></div>`).join("");
   $(".scale-list", root).innerHTML = scaleListHtml();
   const box = $("input[name=consent]", root);
   const go = $(".go", root);
@@ -249,13 +249,13 @@ function updateHud() {
   const prevAt = [...config.chests].reverse().find((c) => c.at <= n)?.at ?? 0;
   let goal, from, to;
   if (next) {
-    goal = `${next.at - n} to go`;
+    goal = `noch ${next.at - n}`;
     [from, to] = [prevAt, next.at];
   } else if (n < config.target) {
-    goal = `${config.target - n} to go`;
+    goal = `noch ${config.target - n}`;
     [from, to] = [prevAt, config.target];
   } else {
-    goal = "Bonus round! ✨";
+    goal = "Bonusrunde! ✨";
     [from, to] = [0, 1];
   }
   $(".quest-goal", root).textContent = goal;
@@ -288,8 +288,8 @@ function showItem(item, animate = true) {
   prev.hidden = true;
 
   if (!item) {
-    sentence.innerHTML = `You've rated every single word we have. 🤯<br>Thank you so much!`;
-    $(".question", root).textContent = "All done";
+    sentence.innerHTML = `Du hast wirklich jedes einzelne Wort bewertet. 🤯<br>Tausend Dank!`;
+    $(".question", root).textContent = "Alles erledigt";
   } else {
     sentence.replaceChildren(
       document.createTextNode(item.sentence.slice(0, item.start)),
@@ -298,7 +298,7 @@ function showItem(item, animate = true) {
     );
     if (item.previous != null) {
       const s = config.scale.find((x) => x.value === item.previous);
-      prev.textContent = `You said: ${s ? s.label : item.previous}. Pick again.`;
+      prev.textContent = `Du hattest „${s ? s.label : item.previous}“ gewählt. Such dir nochmal was aus.`;
       prev.hidden = false;
       $(`.rate[data-value="${item.previous}"]`, root)?.classList.add("was");
     }
@@ -346,7 +346,7 @@ async function rate(value, btn) {
     const [next] = await Promise.all([api("/api/annotate", { item_id: item.id, rating: value, rt_ms: rt }), wait(200)]);
     me = next;
   } catch (e) {
-    toast(e.status === 401 ? "You were logged out. Please log in again." : e.message);
+    toast(e.status === 401 ? "Du wurdest abgemeldet. Bitte meld dich nochmal an." : e.message);
     if (e.status === 401) {
       play = null;
       return showAuth();
@@ -390,20 +390,20 @@ async function celebrate(before, after) {
   if (crossed(config.target)) {
     await messageModal({
       emoji: "🏆",
-      title: `${config.target} words. Legend!`,
-      body: "You finished the whole quest. Thank you SO much, this really helps my thesis. You can keep going if you're on a roll, every extra word still counts.",
-      primary: "Keep going",
-      secondary: "Show my treasure",
+      title: `${config.target} Wörter. Legende!`,
+      body: "Du hast die ganze Jagd geschafft. Tausend Dank, das hilft mir bei meiner Bachelorarbeit wirklich enorm! Wenn du grad im Flow bist, mach gern weiter, jedes Wort zählt.",
+      primary: "Weitermachen",
+      secondary: "Meine Schätze anzeigen",
       onSecondary: () => openSheet("treasure"),
     });
   } else if (crossed(config.minimum)) {
     const last = config.chests[config.chests.length - 1];
     await messageModal({
       emoji: "💯",
-      title: "Your answers now count!",
-      body: `You rated ${config.minimum} words, so your data is officially valid for the study. Thank you! ` +
-        (last && last.at > after.count ? `Keep going to ${last.at} for the ${last.name} 👀` : ""),
-      primary: "Keep going",
+      title: "Jetzt zählen deine Antworten!",
+      body: `Du hast ${config.minimum} Wörter bewertet, damit sind deine Daten offiziell gültig für die Studie. Danke dir! ` +
+        (last && last.at > after.count ? `Wenn du bis ${last.at} durchhältst, wartet die ${last.name} auf dich 👀` : ""),
+      primary: "Weitermachen",
     });
   } else if (!big && after.count > before.count && after.count % config.cheers.every === 0) {
     cheer();
@@ -416,7 +416,7 @@ function rewardHtml(r) {
   const media = !r.media ? "" : r.media.type === "video"
     ? `<div class="media"><video src="${esc(r.media.src)}" controls playsinline preload="metadata"></video></div>`
     : `<div class="media"><img src="${esc(r.media.src)}" alt=""></div>`;
-  const ticket = r.ticket != null ? `<div class="ticket">🎟️ Ticket #${String(r.ticket).padStart(3, "0")}</div>` : "";
+  const ticket = r.ticket != null ? `<div class="ticket">🎟️ Los Nr. ${String(r.ticket).padStart(3, "0")}</div>` : "";
   return `<div class="reward"><span class="emoji">${esc(r.emoji)}</span><h3>${esc(r.title)}</h3>
     <p>${esc(r.text)}</p>${media}${ticket}</div>`;
 }
@@ -428,14 +428,14 @@ function openChestModal(chestId) {
     const modal = document.createElement("div");
     modal.className = "modal";
     modal.innerHTML = `
-      <h2>${esc(cfg.name)}${st.opened ? "" : " unlocked!"}</h2>
-      <p class="sub">${st.opened ? "Here's what was inside" : `You rated ${cfg.at} words`}</p>
-      <div class="chest-stage" role="button" aria-label="Open chest">
+      <h2>${esc(cfg.name)}${st.opened ? "" : " freigeschaltet!"}</h2>
+      <p class="sub">${st.opened ? "Das war drin" : `Du hast ${cfg.at} Wörter bewertet`}</p>
+      <div class="chest-stage" role="button" aria-label="Truhe öffnen">
         <div class="rays"></div>${chestSvg(cfg.look)}<div class="burst"></div>
       </div>
-      <p class="tap-hint">Tap the chest ×3 to open!</p>
+      <p class="tap-hint">Tipp 3× auf die Truhe, dann geht sie auf!</p>
       <div class="rewards"></div>
-      <div class="actions" hidden><button class="btn primary big done" type="button">Keep going</button></div>`;
+      <div class="actions" hidden><button class="btn primary big done" type="button">Weiter geht's</button></div>`;
     document.body.append(modal);
     const stage = $(".chest-stage", modal);
     const actions = $(".actions", modal);
@@ -473,7 +473,7 @@ function openChestModal(chestId) {
       vibrate(taps < 3 ? 20 : [40, 40, 80]);
       if (taps < 3) {
         stage.className = `chest-stage shake-${taps}`;
-        hint.textContent = taps === 1 ? "Again!" : "One more!";
+        hint.textContent = taps === 1 ? "Fester!" : "Gleich hast du's!";
         return;
       }
       try {
@@ -487,7 +487,7 @@ function openChestModal(chestId) {
         toast(e.message);
         taps = 0;
         request = null;
-        hint.textContent = "Tap the chest ×3 to open!";
+        hint.textContent = "Tipp 3× auf die Truhe, dann geht sie auf!";
       }
     });
   });
@@ -514,7 +514,7 @@ function messageModal({ emoji, title, body, primary, secondary, onSecondary }) {
 function openSheet(tab = "treasure") {
   const node = $("#tpl-sheet").content.firstElementChild.cloneNode(true);
   document.body.append(node);
-  $(".sheet-user", node).textContent = `Hi, ${me.user.username}! 👋`;
+  $(".sheet-user", node).textContent = `Servus, ${me.user.username}! 👋`;
   const body = $(".sheet-body", node);
   const close = () => node.remove();
   node.addEventListener("click", (e) => e.target === node && close());
@@ -535,9 +535,9 @@ function openSheet(tab = "treasure") {
       body.innerHTML = config.chests.map((c) => {
         const st = chestState(c.id);
         const status = st.opened
-          ? `You got: ${st.rewards.map((r) => esc(r.title)).join(" + ")}`
-          : st.unlocked ? "Ready! Tap to open 🎉"
-          : `${me.count} / ${c.at} words`;
+          ? `Gewonnen: ${st.rewards.map((r) => esc(r.title)).join(" + ")}`
+          : st.unlocked ? "Bereit! Zum Öffnen antippen 🎉"
+          : `${me.count} / ${c.at} Wörter`;
         const bar = st.unlocked ? "" : `<div class="mini-bar"><i style="width:${Math.min(100, (me.count / c.at) * 100)}%"></i></div>`;
         return `<button class="chest-row ${st.unlocked && !st.opened ? "ready" : ""}" data-id="${c.id}" type="button" ${st.unlocked ? "" : "disabled"}>
           ${chestSvg(c.look, st.unlocked ? "" : "locked")}
@@ -556,13 +556,13 @@ function openSheet(tab = "treasure") {
         body.innerHTML = rows.length ? `<ol class="board">${rows.map((r, i) => `
           <li class="${r.username === me.user.username ? "me" : ""}"><span class="rank">${medals[i] || i + 1}</span>
           <span class="name">${esc(r.username)}</span><span>${r.count}</span></li>`).join("")}</ol>`
-          : `<p class="hint">Nobody here yet. Be the first!</p>`;
+          : `<p class="hint">Noch ist niemand da. Mach du den Anfang!</p>`;
       } catch (e) {
         body.innerHTML = `<p class="hint">${esc(e.message)}</p>`;
       }
     } else {
       body.innerHTML = `<div class="card help">${introHtml()}</div>
-        <div class="card"><p class="eyebrow">The scale</p><ol class="scale-list">${scaleListHtml()}</ol></div>`;
+        <div class="card"><p class="eyebrow">Die Skala</p><ol class="scale-list">${scaleListHtml()}</ol></div>`;
     }
   }
   $$(".tab", node).forEach((t) => t.addEventListener("click", () => show(t.dataset.tab)));
@@ -624,7 +624,7 @@ const ANIMS = {
     trail(el, "fx-snow", "❄️", 110, 3000, { x: 10, y: 40 });
   },
   cat() {
-    sprite("fx-cat", `<span class="meow">meow?</span>🐈`, 4300);
+    sprite("fx-cat", `<span class="meow">miau?</span>🐈`, 4300);
   },
   ufo() {
     fx.append(Object.assign(document.createElement("div"), { className: "fx-beam" }));
@@ -657,7 +657,7 @@ const ANIMS = {
     }
   },
   train() {
-    const el = sprite("fx-train", `<span class="choo">Choo choo!</span>🚂🚃🚃🚃`, 3700);
+    const el = sprite("fx-train", `<span class="choo">Tschu-tschu!</span>🚂🚃🚃🚃`, 3700);
     trail(el, "fx-smoke", "💨", 160, 2600, { x: 6, y: -20 });
   },
   disco() {
