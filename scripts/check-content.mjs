@@ -1,6 +1,6 @@
 // Validates everything in content/ before dev/deploy: `npm run check`.
 import { readFileSync, existsSync } from "node:fs";
-import { PARTS, parseParts, checkSettings, checkChests, checkCheers } from "../src/content.js";
+import { PARTS, parseParts, parseLextale, checkSettings, checkChests, checkCheers } from "../src/content.js";
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 const readJson = (p) => {
@@ -13,6 +13,8 @@ const readJson = (p) => {
 };
 
 const { items, errors } = parseParts(PARTS.map((p) => read(`content/study/${p}.tsv`)));
+const lextale = parseLextale(read("content/lextale/en.tsv"));
+errors.push(...lextale.errors);
 const settings = readJson("content/study/settings.json");
 const chests = readJson("content/motivation/chests.json");
 const cheers = readJson("content/motivation/cheers.json");
@@ -33,4 +35,4 @@ if (errors.length) {
   for (const e of errors) console.error(`✗ ${e}`);
   process.exit(1);
 }
-console.log(`✓ content OK: ${items.length} items, ${chests.chests.length} chests, ${cheers.messages.length} cheer messages`);
+console.log(`✓ content OK: ${items.length} items, ${lextale.items.length} LexTALE items, ${chests.chests.length} chests, ${cheers.messages.length} cheer messages`);

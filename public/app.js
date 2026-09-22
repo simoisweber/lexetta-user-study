@@ -107,7 +107,15 @@ async function boot() {
     if (e.status !== 401) toast(e.message);
     return showAuth();
   }
-  me.user.consented ? showPlay() : showIntro();
+  proceed();
+}
+
+// Every participant goes through consent, the profile questions and LexTALE once, in that order.
+function proceed() {
+  if (!me.user.consented) showIntro();
+  else if (!me.user.profiled) showProfile();
+  else if (!me.user.lextaleDone) showLextale();
+  else showPlay();
 }
 
 // ---------- auth ----------
@@ -145,7 +153,7 @@ function showAuth() {
     try {
       await api(mode === "register" ? "/api/register" : "/api/login", body);
       me = await api("/api/me");
-      me.user.consented ? showPlay() : showIntro();
+      proceed();
     } catch (e) {
       err.textContent = e.message;
       btn.disabled = false;
@@ -182,13 +190,107 @@ function showIntro() {
     try {
       await api("/api/consent", {});
       me.user.consented = true;
-      showPlay();
+      proceed();
     } catch (e) {
       toast(e.message);
       go.disabled = false;
     }
   });
 }
+
+// ---------- profile ----------
+
+function showProfile() {
+  const root = mount("tpl-profile");
+  $(".profile-intro", root).textContent = config.profile.intro || "";
+  $("#languages", root).innerHTML = config.profile.languages.map((l) => `<option value="${esc(l)}">`).join("");
+  const form = $("form", root);
+  form.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const err = $(".form-error", root);
+    const age = Number(form.age.value);
+    const language = form.native_language.value.trim();
+    if (!Number.isInteger(age) || age < 16 || age > 99) return (err.textContent = "Bitte gib dein Alter an (16–99)");
+    if (!language) return (err.textContent = "Bitte gib deine Muttersprache an");
+    err.textContent = "";
+    const btn = $("button[type=submit]", form);
+    btn.disabled = true;
+    try {
+      me = await api("/api/profile", { age, native_language: language });
+      proceed();
+    } catch (e) {
+      err.textContent = e.message;
+      btn.disabled = false;
+    }
+  });
+}
+
+// ---------- LexTALE ----------
+
+// Fixed order, no feedback, not speeded (the official procedure). Answers stay in memory and are sent
+// once at the end, where the server scores them; reloading mid-test just starts it again.
+let lextale = null; // { root, i, shownAt, answers }
+
+function showLextale() {
+  const root = mount("tpl-lextale");
+  const items = config.lextale.items;
+  $(".lx-lead", root).textContent = config.lextale.lead || "";
+  $(".lx-instructions", root).innerHTML = config.lextale.intro.map((p) => `<p>${esc(p)}</p>`).join("");
+  $(".lx-start", root).addEventListener("click", () => {
+    $(".lx-intro", root).hidden = true;
+    $(".lx-test", root).hidden = false;
+    lextale = { root, i: 0, answers: [] };
+    showLextaleItem();
+  });
+  $(".lx-yes", root).addEventListener("click", () => answerLextale(true));
+  $(".lx-no", root).addEventListener("click", () => answerLextale(false));
+  $(".lx-continue", root).addEventListener("click", () => proceed());
+  $(".bar", root).setAttribute("aria-valuemax", items.length);
+}
+
+function showLextaleItem() {
+  const { root, i } = lextale;
+  const items = config.lextale.items;
+  $(".lx-item", root).textContent = items[i];
+  $(".bar-fill", root).style.width = `${(i / items.length) * 100}%`;
+  $(".bar", root).setAttribute("aria-valuenow", i);
+  lextale.shownAt = performance.now();
+}
+
+async function answerLextale(answer) {
+  if (!lextale || lextale.busy) return;
+  lextale.answers.push({ idx: lextale.i, answer, rt_ms: performance.now() - lextale.shownAt });
+  vibrate(10);
+  if (++lextale.i < config.lextale.items.length) return showLextaleItem();
+
+  const { root } = lextale;
+  lextale.busy = true;
+  $$(".lx-buttons .btn", root).forEach((b) => (b.disabled = true));
+  $(".bar-fill", root).style.width = "100%";
+  try {
+    const res = await api("/api/lextale", { answers: lextale.answers });
+    me = res;
+    lextale = null;
+    $(".lx-test", root).hidden = true;
+    $(".lx-done", root).hidden = false;
+    $(".lx-score", root).textContent = `${res.score.toLocaleString("de")} %`;
+  } catch (e) {
+    if (e.status === 409) return api("/api/me").then((m) => { me = m; lextale = null; proceed(); }); // done on another device
+    // Drop only the last answer, so answering it again resends everything without redoing the test.
+    toast(e.message, 4000);
+    lextale.busy = false;
+    lextale.i--;
+    lextale.answers.pop();
+    $$(".lx-buttons .btn", root).forEach((b) => (b.disabled = false));
+  }
+}
+
+document.addEventListener("keydown", (ev) => {
+  if (!lextale || ev.repeat) return;
+  const key = ev.key.toLowerCase();
+  if (key === "j" || key === "y") answerLextale(true);
+  else if (key === "n") answerLextale(false);
+});
 
 // ---------- play ----------
 

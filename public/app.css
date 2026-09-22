@@ -157,6 +157,19 @@ button { cursor: pointer; touch-action: manipulation; }
   background: linear-gradient(transparent, var(--bg) 35%); max-width: 560px; margin: 0 auto;
 }
 
+/* ---------- profile & LexTALE ---------- */
+.profile { justify-content: center; }
+.profile-intro { margin: 0; font: 600 20px/1.3 Fredoka, sans-serif; }
+.lextale section { display: flex; flex-direction: column; gap: 14px; }
+.lextale section[hidden] { display: none; }
+.lx-lead { margin: 0 0 12px; font-weight: 800; }
+.lx-instructions p { margin: 0 0 10px; }
+.lx-test { flex: 1; min-height: calc(100dvh - 48px); }
+.lx-card { text-align: center; padding: 48px 16px; }
+.lx-item { margin: 0; font: 600 clamp(30px, 9vw, 44px) Fredoka, sans-serif; overflow-wrap: anywhere; }
+.lx-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.lx-score { margin: 4px 0 10px; font: 700 44px Fredoka, sans-serif; }
+
 /* ---------- play ---------- */
 .play { height: 100dvh; min-height: 0; gap: 12px; padding-bottom: calc(12px + var(--safe-b)); }
 .topbar { display: flex; align-items: center; gap: 12px; }

@@ -1,12 +1,14 @@
 import part1Tsv from "../content/study/part1.tsv";
 import part2Tsv from "../content/study/part2.tsv";
+import lextaleTsv from "../content/lextale/en.tsv";
 import settings from "../content/study/settings.json";
 import chestsConfig from "../content/motivation/chests.json";
 import cheers from "../content/motivation/cheers.json";
-import { parseParts } from "./content.js";
+import { parseParts, parseLextale, lextaleScore } from "./content.js";
 
 const { parts: PARTS, items: ITEMS } = parseParts([part1Tsv, part2Tsv]);
 const ITEM_BY_ID = new Map(ITEMS.map((it) => [it.id, it]));
+const { items: LEXTALE } = parseLextale(lextaleTsv);
 const CHESTS = [...chestsConfig.chests].sort((a, b) => a.at - b.at);
 const SCALE_VALUES = new Set(settings.scale.map((s) => s.value));
 
@@ -98,7 +100,7 @@ async function currentUser(request, env) {
   const token = getCookie(request, "sid");
   if (!token) return null;
   return env.DB.prepare(
-    `SELECT u.id, u.username, u.consent_at FROM sessions s JOIN users u ON u.id = s.user_id
+    `SELECT u.id, u.username, u.consent_at, u.profile_at, u.lextale_at FROM sessions s JOIN users u ON u.id = s.user_id
      WHERE s.token_hash = ? AND s.expires_at > datetime('now')`
   ).bind(await sha256(token)).first();
 }
@@ -175,7 +177,7 @@ async function progress(env, user) {
   const ticketMap = new Map(tickets.results.map((t) => [t.reward_id, t.number]));
   const count = doneIds.size;
   return {
-    user: { username: user.username, consented: !!user.consent_at },
+    user: { username: user.username, consented: !!user.consent_at, profiled: !!user.profile_at, lextaleDone: !!user.lextale_at },
     count,
     total: ITEMS.length,
     next: publicItem(next),
@@ -207,8 +209,47 @@ async function consent(request, env) {
   return json({ ok: true });
 }
 
+async function saveProfile(request, env) {
+  const user = await requireUser(request, env);
+  if (!user.consent_at) throw new HttpError(403, "Bitte stimm zuerst der Teilnahme zu");
+  const body = await readJson(request);
+  const age = Number(body.age);
+  if (!Number.isInteger(age) || age < 16 || age > 99) throw new HttpError(422, "Bitte gib dein Alter an (16–99)");
+  const language = String(body.native_language || "").trim().replace(/\s+/g, " ");
+  if (language.length < 1 || language.length > 60) throw new HttpError(422, "Bitte gib deine Muttersprache an");
+  await env.DB.prepare(`UPDATE users SET age = ?, native_language = ?, profile_at = datetime('now') WHERE id = ?`)
+    .bind(age, language, user.id).run();
+  return json(await progress(env, { ...user, profile_at: "now" }));
+}
+
+// The whole test is submitted at once and scored here, so the word/nonword key never reaches the browser.
+async function submitLextale(request, env) {
+  const user = await requireUser(request, env);
+  if (!user.profile_at) throw new HttpError(403, "Bitte füll zuerst die Fragen zu dir aus");
+  if (user.lextale_at) throw new HttpError(409, "Den Test hast du schon gemacht");
+  const body = await readJson(request);
+  const answers = new Map();
+  const rts = new Map();
+  for (const a of Array.isArray(body.answers) ? body.answers : []) {
+    if (!Number.isInteger(a?.idx) || !LEXTALE[a.idx] || typeof a.answer !== "boolean") continue;
+    answers.set(a.idx, a.answer);
+    rts.set(a.idx, Number.isFinite(a.rt_ms) ? Math.max(0, Math.min(Math.round(a.rt_ms), 3_600_000)) : null);
+  }
+  if (answers.size !== LEXTALE.length) throw new HttpError(422, "Der Test ist noch nicht vollständig");
+  const score = lextaleScore(LEXTALE, answers);
+  await env.DB.batch([
+    ...LEXTALE.map((it) => env.DB.prepare(
+      `INSERT OR REPLACE INTO lextale_responses (user_id, idx, item, is_word, answer, rt_ms) VALUES (?, ?, ?, ?, ?, ?)`
+    ).bind(user.id, it.idx, it.item, it.word ? 1 : 0, answers.get(it.idx) ? 1 : 0, rts.get(it.idx))),
+    env.DB.prepare(`UPDATE users SET lextale_score = ?, lextale_at = datetime('now') WHERE id = ? AND lextale_at IS NULL`)
+      .bind(score, user.id),
+  ]);
+  return json({ score, ...(await progress(env, { ...user, lextale_at: "now" })) });
+}
+
 async function annotate(request, env) {
   const user = await requireUser(request, env);
+  if (!user.lextale_at) throw new HttpError(403, "Bitte mach zuerst den kurzen Wortschatztest");
   const body = await readJson(request);
   const item = ITEM_BY_ID.get(String(body.item_id));
   if (!item) throw new HttpError(422, "Unbekannter Eintrag");
@@ -288,6 +329,9 @@ function publicConfig(env) {
     scale: settings.scale,
     intro: settings.intro,
     consent: settings.consent,
+    profile: settings.profile,
+    // Items only; whether each one is a real word stays on the server.
+    lextale: { lead: settings.lextale.lead, intro: settings.lextale.intro, items: LEXTALE.map((it) => it.item) },
     minimum: settings.minimum,
     target: settings.target,
     total: ITEMS.length,
@@ -310,7 +354,7 @@ async function adminOverview(request, env) {
   requireAdmin(request, env);
   const [users, chests, tickets] = await env.DB.batch([
     env.DB.prepare(
-      `SELECT u.id, u.username, u.created_at, u.consent_at, COUNT(a.item_id) AS count, MAX(a.updated_at) AS last_active
+      `SELECT u.id, u.username, u.created_at, u.consent_at, u.age, u.native_language, u.lextale_score, COUNT(a.item_id) AS count, MAX(a.updated_at) AS last_active
        FROM users u LEFT JOIN annotations a ON a.user_id = u.id GROUP BY u.id ORDER BY count DESC`
     ),
     env.DB.prepare(`SELECT user_id, chest_id, rewards, opened_at FROM chests`),
@@ -343,15 +387,28 @@ const csvCell = (v) => (v == null ? "" : /[",\n\r]/.test(String(v)) ? `"${String
 async function adminCsv(request, env) {
   requireAdmin(request, env);
   const { results } = await env.DB.prepare(
-    `SELECT a.user_id, u.username, a.item_id, a.word, a.word_start, a.sentence, a.rating, a.rt_ms, a.created_at, a.updated_at
+    `SELECT a.user_id, u.username, u.age, u.native_language, u.lextale_score, a.item_id, a.word, a.word_start, a.sentence, a.rating, a.rt_ms, a.created_at, a.updated_at
      FROM annotations a JOIN users u ON u.id = a.user_id ORDER BY u.username, a.rowid`
   ).all();
-  const cols = ["user_id", "username", "item_id", "word", "word_start", "sentence", "rating", "rt_ms", "created_at", "updated_at"];
-  const csv = [cols.join(","), ...results.map((r) => cols.map((c) => csvCell(r[c])).join(","))].join("\n");
+  const cols = ["user_id", "username", "age", "native_language", "lextale_score", "item_id", "word", "word_start", "sentence", "rating", "rt_ms", "created_at", "updated_at"];
+  return csvResponse("annotations", cols, results);
+}
+
+async function adminLextaleCsv(request, env) {
+  requireAdmin(request, env);
+  const { results } = await env.DB.prepare(
+    `SELECT r.user_id, u.username, r.idx, r.item, r.is_word, r.answer, (r.is_word = r.answer) AS correct, r.rt_ms
+     FROM lextale_responses r JOIN users u ON u.id = r.user_id ORDER BY u.username, r.idx`
+  ).all();
+  return csvResponse("lextale", ["user_id", "username", "idx", "item", "is_word", "answer", "correct", "rt_ms"], results);
+}
+
+function csvResponse(name, cols, rows) {
+  const csv = [cols.join(","), ...rows.map((r) => cols.map((c) => csvCell(r[c])).join(","))].join("\n");
   return new Response(csv, {
     headers: {
       "content-type": "text/csv; charset=utf-8",
-      "content-disposition": `attachment; filename="annotations-${new Date().toISOString().slice(0, 10)}.csv"`,
+      "content-disposition": `attachment; filename="${name}-${new Date().toISOString().slice(0, 10)}.csv"`,
       "cache-control": "no-store",
     },
   });
@@ -383,6 +440,8 @@ async function route(request, env) {
   if (m === "POST" && pathname === "/api/logout") return logout(request, env);
   if (m === "GET" && pathname === "/api/me") return json(await progress(env, await requireUser(request, env)));
   if (m === "POST" && pathname === "/api/consent") return consent(request, env);
+  if (m === "POST" && pathname === "/api/profile") return saveProfile(request, env);
+  if (m === "POST" && pathname === "/api/lextale") return submitLextale(request, env);
   if (m === "POST" && pathname === "/api/annotate") return annotate(request, env);
   if (m === "POST" && pathname === "/api/undo") return undo(request, env);
   if (m === "GET" && pathname === "/api/leaderboard") return leaderboard(request, env);
@@ -390,6 +449,7 @@ async function route(request, env) {
   if (m === "POST" && chest) return openChest(request, env, chest[1]);
   if (m === "GET" && pathname === "/api/admin/overview") return adminOverview(request, env);
   if (m === "GET" && pathname === "/api/admin/annotations.csv") return adminCsv(request, env);
+  if (m === "GET" && pathname === "/api/admin/lextale.csv") return adminLextaleCsv(request, env);
   if (m === "POST" && pathname === "/api/admin/reset-password") return adminResetPassword(request, env);
   throw new HttpError(404, "Nicht gefunden");
 }

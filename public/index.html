@@ -78,6 +78,59 @@
     </main>
   </template>
 
+  <template id="tpl-profile">
+    <main class="screen profile">
+      <h1 class="title">Über dich</h1>
+      <form class="card auth-form" novalidate>
+        <p class="profile-intro"></p>
+        <label class="field">
+          <span>Alter</span>
+          <input name="age" type="number" inputmode="numeric" min="16" max="99" required>
+        </label>
+        <label class="field">
+          <span>Muttersprache(n)</span>
+          <input name="native_language" list="languages" maxlength="60" autocomplete="off" required>
+          <datalist id="languages"></datalist>
+        </label>
+        <p class="hint">Mit mehr als einer Muttersprache schreib einfach alle hin, z.&nbsp;B. „Deutsch, Türkisch“.</p>
+        <p class="form-error" role="alert"></p>
+        <button class="btn primary big" type="submit"><span class="label">Weiter</span></button>
+      </form>
+    </main>
+  </template>
+
+  <template id="tpl-lextale">
+    <main class="screen lextale">
+      <section class="lx-intro">
+        <h1 class="title">LexTALE</h1>
+        <div class="card">
+          <p class="lx-lead"></p>
+          <div class="lx-instructions" lang="en"></div>
+        </div>
+        <button class="btn primary big lx-start" type="button">Start</button>
+      </section>
+      <section class="lx-test" hidden>
+        <div class="bar" role="progressbar" aria-valuemin="0"><div class="bar-fill"></div></div>
+        <div class="stage">
+          <article class="card lx-card"><p class="lx-item" lang="en"></p></article>
+        </div>
+        <div class="lx-buttons">
+          <button class="btn big lx-no" type="button">No</button>
+          <button class="btn primary big lx-yes" type="button">Yes</button>
+        </div>
+      </section>
+      <section class="lx-done" hidden>
+        <h1 class="title">Geschafft! 🎉</h1>
+        <div class="card">
+          <p>Dein LexTALE-Ergebnis:</p>
+          <p class="lx-score"></p>
+          <p class="hint">Danke dir! Jetzt geht's mit den Wörtern los.</p>
+        </div>
+        <button class="btn primary big lx-continue" type="button">Weiter</button>
+      </section>
+    </main>
+  </template>
+
   <template id="tpl-play">
     <main class="screen play">
       <header class="topbar">

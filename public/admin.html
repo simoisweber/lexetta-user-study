@@ -40,6 +40,7 @@
 
       <div class="card row" style="margin-top:14px">
         <a class="btn primary" id="csv" href="#">⬇ Annotationen herunterladen (CSV)</a>
+        <a class="btn" id="lextale-csv" href="#">⬇ LexTALE-Antworten (CSV)</a>
         <button class="btn" id="refresh" type="button">↻ Aktualisieren</button>
       </div>
 
@@ -96,6 +97,7 @@
       $("#login").hidden = true;
       $("#content").hidden = false;
       $("#csv").href = `/api/admin/annotations.csv?token=${encodeURIComponent(token)}`;
+      $("#lextale-csv").href = `/api/admin/lextale.csv?token=${encodeURIComponent(token)}`;
       const users = data.users;
       const total = users.reduce((s, u) => s + u.count, 0);
       $("#stats").innerHTML = [
@@ -105,9 +107,12 @@
         [total, "Annotationen"],
       ].map(([n, l]) => `<div class="card stat"><b>${n}</b><span>${l}</span></div>`).join("");
 
-      $("#users").innerHTML = `<tr><th>Nickname</th><th>Wörter</th><th>Zuletzt aktiv (UTC)</th><th>Gewonnene Belohnungen</th></tr>` +
+      $("#users").innerHTML = `<tr><th>Nickname</th><th>Alter</th><th>Muttersprache</th><th>LexTALE</th><th>Wörter</th><th>Zuletzt aktiv (UTC)</th><th>Gewonnene Belohnungen</th></tr>` +
         users.map((u) => `<tr>
           <td><b>${esc(u.username)}</b>${u.consent_at ? "" : ' <span class="pill">keine Einwilligung</span>'}</td>
+          <td>${u.age ?? "–"}</td>
+          <td>${esc(u.native_language || "–")}</td>
+          <td>${u.lextale_score != null ? `${u.lextale_score} %` : "–"}</td>
           <td>${u.count} ${u.count >= data.target ? '<span class="pill done">fertig</span>' : u.count >= data.minimum ? '<span class="pill ok">gültig</span>' : ""}</td>
           <td>${esc(u.last_active || "–")}</td>
           <td>${u.rewards.length ? `<ul class="rew">${u.rewards.map((r) => `<li>${esc(r.emoji)} ${esc(r.title)}${r.ticket ? ` (#${r.ticket})` : ""}</li>`).join("")}</ul>` : "–"}</td>

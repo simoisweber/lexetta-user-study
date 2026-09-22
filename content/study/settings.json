@@ -21,5 +21,21 @@
     "Zwischendurch gibt's immer wieder kleine Überraschungen, und bei 10, 50, 100 und 200 Wörtern wartet eine Schatztruhe mit einer echten Belohnung auf dich 👀"
   ],
 
-  "consent": "Ich bin einverstanden, dass meine Antworten unter meinem Nickname gespeichert und anonymisiert für eine Bachelorarbeit über lexikalische Komplexität verwendet werden."
+  "consent": "Ich bin einverstanden, dass meine Antworten, mein Alter, meine Muttersprache und mein LexTALE-Ergebnis unter meinem Nickname gespeichert und anonymisiert für eine Bachelorarbeit über lexikalische Komplexität verwendet werden.",
+
+  "profile": {
+    "intro": "Kurz noch zwei Fragen zu dir, bevor's losgeht.",
+    "languages": ["Deutsch", "Englisch", "Türkisch", "Bosnisch/Kroatisch/Serbisch", "Rumänisch", "Ungarisch", "Polnisch", "Italienisch", "Französisch", "Spanisch", "Russisch", "Arabisch"]
+  },
+
+  "lextale": {
+    "lead": "Als Nächstes kommt ein kurzer englischer Wortschatztest (LexTALE, ca. 5 Minuten). Die Anleitung ist auf Englisch, weil der Test genau so standardisiert ist.",
+    "intro": [
+      "This test consists of about 60 trials, in each of which you will see a string of letters. Your task is to decide whether this is an existing English word or not. If you think it is an existing English word, you click on \"yes\", and if you think it is not an existing English word, you click on \"no\".",
+      "If you are sure that the word exists, even though you don’t know its exact meaning, you may still respond \"yes\". But if you are not sure if it is an existing word, you should respond \"no\".",
+      "In this experiment, we use British English rather than American English spelling. For example: \"realise\" instead of \"realize\"; \"colour\" instead of \"color\", and so on. Please don’t let this confuse you. This experiment is not about detecting such subtle spelling differences anyway.",
+      "You have as much time as you like for each decision. This part of the experiment will take about 5 minutes.",
+      "If everything is clear, you can now start the experiment."
+    ]
+  }
 }

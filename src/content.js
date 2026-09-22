@@ -66,6 +66,44 @@ export function parseItems(tsv, part) {
   return { items, errors };
 }
 
+// content/lextale/en.tsv: the LexTALE items in their official, fixed order. Header row with columns
+// item and word (1 = word, 0 = nonword); the first LEXTALE_DUMMIES rows are warm-up items that don't count.
+export const LEXTALE_DUMMIES = 3;
+const LEXTALE_WORDS = 40;
+const LEXTALE_NONWORDS = 20;
+
+export function parseLextale(tsv) {
+  const file = "lextale/en.tsv";
+  const lines = tsv.replace(/^﻿/, "").split(/\r?\n/).filter((l) => l.trim() && !l.startsWith("#"));
+  const header = lines[0].split("\t").map((h) => h.trim().toLowerCase());
+  if (header.indexOf("item") < 0 || header.indexOf("word") < 0) return { items: [], errors: [`${file}: header needs "item" and "word" columns`] };
+  const errors = [];
+  const items = lines.slice(1).map((line, idx) => {
+    const cells = line.split("\t");
+    const item = (cells[header.indexOf("item")] || "").trim();
+    const word = (cells[header.indexOf("word")] || "").trim();
+    if (!item || !["0", "1"].includes(word)) errors.push(`${file}: row ${idx + 1} needs an item and word 0 or 1`);
+    return { idx, item, word: word === "1" };
+  });
+  const scored = items.slice(LEXTALE_DUMMIES);
+  const words = scored.filter((it) => it.word).length;
+  if (items.length !== LEXTALE_DUMMIES + LEXTALE_WORDS + LEXTALE_NONWORDS || words !== LEXTALE_WORDS)
+    errors.push(`${file}: needs ${LEXTALE_DUMMIES} dummies, then ${LEXTALE_WORDS} words and ${LEXTALE_NONWORDS} nonwords (has ${items.length} items, ${words} scored words)`);
+  return { items, errors };
+}
+
+// % correct av (Lemhöfer & Broersma, 2012): mean of % words correct and % nonwords correct, dummies excluded.
+// `answers` maps item idx to true (= "yes, it's a word") or false.
+export function lextaleScore(items, answers) {
+  let words = 0, nonwords = 0;
+  for (const it of items.slice(LEXTALE_DUMMIES)) {
+    if (answers.get(it.idx) !== it.word) continue;
+    if (it.word) words++;
+    else nonwords++;
+  }
+  return Math.round(((words / LEXTALE_WORDS) * 100 + (nonwords / LEXTALE_NONWORDS) * 100) / 2 * 100) / 100;
+}
+
 export function checkSettings(s, itemCount) {
   const errors = [];
   if (!Number.isInteger(s.minimum) || s.minimum < 1) errors.push("settings.json: minimum must be a positive integer");
@@ -75,6 +113,8 @@ export function checkSettings(s, itemCount) {
   if (!Array.isArray(s.scale) || s.scale.length < 2) errors.push("settings.json: scale needs at least 2 entries");
   else if (new Set(s.scale.map((x) => x.value)).size !== s.scale.length || s.scale.some((x) => !Number.isInteger(x.value)))
     errors.push("settings.json: every scale entry needs a unique integer value");
+  if (!s.profile || !Array.isArray(s.profile.languages)) errors.push("settings.json: profile needs a languages list");
+  if (!s.lextale || !Array.isArray(s.lextale.intro) || !s.lextale.intro.length) errors.push("settings.json: lextale needs an intro list");
   return errors;
 }
 
