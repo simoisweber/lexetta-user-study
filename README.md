@@ -12,7 +12,7 @@ cookie is blocked in iframes on Safari and many phones. Items appear in the offi
 and the server calculates the score (% correct av, dummies excluded). Only the first attempt counts.
 
 Runs entirely on Cloudflare: one **Worker** serves the web app (`public/`) and the API
-(`src/worker.js`), and **D1** (SQLite) stores users, answers and opened chests.
+(`src/worker.js`), and **D1** (SQLite) stores accounts, answers and opened chests.
 
 ## What to edit
 
@@ -91,19 +91,34 @@ If you have to run it on a remote machine, either
 
 Open `https://<your-domain>/admin.html` and enter the `ADMIN_TOKEN`. You get:
 
-- participants' age, mother tongue, LexTALE score, word counts (valid ≥ 100, done ≥ 200) and last activity,
-- **which rewards each person won** (so you know who gets which snack / hug / wrap night),
+- **Studiendaten**: per `study_id` (no nickname) age, mother tongue, LexTALE score, word counts
+  (valid ≥ 100, done ≥ 200) and last activity,
+- **Belohnungen**: which rewards each *nickname* won (so you know who gets which snack / hug /
+  wrap night), with no study data next to it,
 - the lottery ticket list plus a "Draw a winner" button,
-- CSV export of all annotations (`user_id, username, item_id, word, word_start, sentence, rating, rt_ms, …`).
-  `rt_ms` is the time from the sentence appearing to the tap, excluding time spent in another app.
-  Each row also has the participant's `age`, `native_language` and `lextale_score`,
-- CSV export of the individual LexTALE responses (`user_id, username, idx, item, is_word, answer, correct, rt_ms`; idx 0–2 are the unscored dummies),
-- password reset for people who forgot theirs.
+- CSV export of all annotations (`study_id, age, native_language, lextale_score, item_id, word, word_start, sentence, rating, rt_ms, …`).
+  `rt_ms` is the time from the sentence appearing to the tap, excluding time spent in another app,
+- CSV export of the individual LexTALE responses (`study_id, idx, item, is_word, answer, correct, rt_ms`; idx 0–2 are the unscored dummies),
+- password reset for people who forgot theirs (you type the nickname they tell you).
+
+### Nickname and data are kept apart
+
+Nicknames, passwords and won rewards live in `accounts` / `chests` / `lottery_tickets`. The
+research data lives in `participants` / `annotations` / `lextale_responses`, keyed by a
+`study_id`: a second random UUID drawn at signup that has nothing to do with the nickname.
+
+`accounts.study_id` is the only place the two sides meet. It is read only while serving a
+logged-in request; no admin query, dashboard table or CSV export touches it. So the exports
+are pseudonymous by construction, and you can hand them in without stripping anything.
+
+The one exception is the leaderboard, which shows nicknames with word counts to everyone. A
+count there can be matched against a row in **Studiendaten**. Set `leaderboard` to `false` in
+`content/motivation/cheers.json` if that bothers you.
 
 Raw database access, if you ever need it:
 
 ```bash
-npx wrangler d1 execute lexetta-study --remote --command "SELECT username, COUNT(*) FROM annotations JOIN users ON users.id = user_id GROUP BY username"
+npx wrangler d1 execute lexetta-study --remote --command "SELECT study_id, COUNT(*) FROM annotations GROUP BY study_id"
 npx wrangler d1 export lexetta-study --remote --output backup.sql
 ```
 
@@ -121,7 +136,7 @@ older servers like RHEL 8. Deploying works everywhere.
 
 ## How it works
 
-- `src/worker.js`: API: register/login (PBKDF2 password hashes, HttpOnly session cookie, 180 days), next item, save rating, undo last rating, open chest (reward drawn server-side, once), leaderboard, admin endpoints.
+- `src/worker.js`: API: register/login (PBKDF2 password hashes, HttpOnly session cookie, 180 days; the session carries the account id and the study id), next item, save rating, undo last rating, open chest (reward drawn server-side, once), leaderboard, admin endpoints.
 - `src/content.js`: parses and validates `content/`; shared by the Worker and `npm run check`.
 - `public/`: the app (plain HTML/CSS/JS, no build step). Mobile-first, works in light and dark mode, can be added to the home screen. Keys 1–5 work on desktop.
 - `migrations/`: database schema. Add a new numbered `.sql` file for schema changes; never edit applied ones.

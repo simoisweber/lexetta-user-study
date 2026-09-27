@@ -45,8 +45,15 @@
       </div>
 
       <section class="card" style="margin-top:14px">
-        <p class="eyebrow">Teilnehmende &amp; Belohnungen zum Verteilen</p>
-        <div class="scroll"><table id="users"></table></div>
+        <p class="eyebrow">Studiendaten</p>
+        <p class="hint">Ohne Nickname: die Studien-ID hat mit dem Login nichts zu tun.</p>
+        <div class="scroll"><table id="participants"></table></div>
+      </section>
+
+      <section class="card" style="margin-top:14px">
+        <p class="eyebrow">Belohnungen zum Verteilen</p>
+        <p class="hint">Nur Nickname und Gewinn, keine Studiendaten.</p>
+        <div class="scroll"><table id="winners"></table></div>
       </section>
 
       <section class="card" style="margin-top:14px">
@@ -98,27 +105,34 @@
       $("#content").hidden = false;
       $("#csv").href = `/api/admin/annotations.csv?token=${encodeURIComponent(token)}`;
       $("#lextale-csv").href = `/api/admin/lextale.csv?token=${encodeURIComponent(token)}`;
-      const users = data.users;
-      const total = users.reduce((s, u) => s + u.count, 0);
+      const people = data.participants;
+      const total = people.reduce((s, p) => s + p.count, 0);
       $("#stats").innerHTML = [
-        [users.length, "Teilnehmende"],
-        [users.filter((u) => u.count >= data.minimum).length, `gültig (≥ ${data.minimum})`],
-        [users.filter((u) => u.count >= data.target).length, `fertig (≥ ${data.target})`],
+        [people.length, "Teilnehmende"],
+        [people.filter((p) => p.count >= data.minimum).length, `gültig (≥ ${data.minimum})`],
+        [people.filter((p) => p.count >= data.target).length, `fertig (≥ ${data.target})`],
         [total, "Annotationen"],
       ].map(([n, l]) => `<div class="card stat"><b>${n}</b><span>${l}</span></div>`).join("");
 
-      $("#users").innerHTML = `<tr><th>Nickname</th><th>Alter</th><th>Muttersprache</th><th>LexTALE</th><th>Wörter</th><th>Zuletzt aktiv (UTC)</th><th>Gewonnene Belohnungen</th></tr>` +
-        users.map((u) => `<tr>
-          <td><b>${esc(u.username)}</b>${u.consent_at ? "" : ' <span class="pill">keine Einwilligung</span>'}</td>
-          <td>${u.age ?? "–"}</td>
-          <td>${esc(u.native_language || "–")}</td>
-          <td>${u.lextale_score != null ? `${u.lextale_score} %` : "–"}</td>
-          <td>${u.count} ${u.count >= data.target ? '<span class="pill done">fertig</span>' : u.count >= data.minimum ? '<span class="pill ok">gültig</span>' : ""}</td>
-          <td>${esc(u.last_active || "–")}</td>
-          <td>${u.rewards.length ? `<ul class="rew">${u.rewards.map((r) => `<li>${esc(r.emoji)} ${esc(r.title)}${r.ticket ? ` (#${r.ticket})` : ""}</li>`).join("")}</ul>` : "–"}</td>
+      $("#participants").innerHTML = `<tr><th>Studien-ID</th><th>Alter</th><th>Muttersprache</th><th>LexTALE</th><th>Wörter</th><th>Zuletzt aktiv (UTC)</th></tr>` +
+        people.map((p) => `<tr>
+          <td><code>${esc(p.study_id.slice(0, 8))}</code>${p.consent_at ? "" : ' <span class="pill">keine Einwilligung</span>'}</td>
+          <td>${p.age ?? "–"}</td>
+          <td>${esc(p.native_language || "–")}</td>
+          <td>${p.lextale_score != null ? `${p.lextale_score} %` : "–"}</td>
+          <td>${p.count} ${p.count >= data.target ? '<span class="pill done">fertig</span>' : p.count >= data.minimum ? '<span class="pill ok">gültig</span>' : ""}</td>
+          <td>${esc(p.last_active || "–")}</td>
         </tr>`).join("");
 
-      $("#ticket-count").textContent = `${data.tickets.length} Lose von ${new Set(data.tickets.map((t) => t.user_id)).size} Personen`;
+      $("#winners").innerHTML = `<tr><th>Nickname</th><th>Gewonnene Belohnungen</th></tr>` +
+        (data.winners.length
+          ? data.winners.map((w) => `<tr>
+              <td><b>${esc(w.username)}</b></td>
+              <td><ul class="rew">${w.rewards.map((r) => `<li>${esc(r.emoji)} ${esc(r.title)}${r.ticket ? ` (#${r.ticket})` : ""}</li>`).join("")}</ul></td>
+            </tr>`).join("")
+          : `<tr><td colspan="2" class="hint">Noch hat niemand eine Truhe geöffnet.</td></tr>`);
+
+      $("#ticket-count").textContent = `${data.tickets.length} Lose von ${new Set(data.tickets.map((t) => t.username)).size} Personen`;
       $("#draw").disabled = !data.tickets.length;
     }
 

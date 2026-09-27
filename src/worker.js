@@ -71,11 +71,11 @@ function sessionCookie(request, token, maxAge) {
 }
 
 // Part 1 comes before part 2; within each part a deterministic per-user shuffle, so everyone gets
-// their own order but it never changes for them.
-function orderFor(userId) {
+// their own order but it never changes for them. Seeded from the study id, never the nickname.
+function orderFor(studyId) {
   if (settings.order === "fixed") return ITEMS;
   let seed = 0;
-  for (const ch of userId) seed = (Math.imul(seed, 31) + ch.charCodeAt(0)) | 0;
+  for (const ch of studyId) seed = (Math.imul(seed, 31) + ch.charCodeAt(0)) | 0;
   const rand = () => {
     seed = (seed + 0x6d2b79f5) | 0;
     let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
@@ -96,13 +96,20 @@ const publicItem = (it) => it && { id: it.id, sentence: it.sentence, word: it.wo
 
 // ---------- auth ----------
 
+// The session hands out both ids: the account id for the nickname side (rewards, login) and the
+// study id for the research side. They only ever meet here, while serving a logged-in request.
 async function currentUser(request, env) {
   const token = getCookie(request, "sid");
   if (!token) return null;
-  return env.DB.prepare(
-    `SELECT u.id, u.username, u.consent_at, u.profile_at, u.lextale_at FROM sessions s JOIN users u ON u.id = s.user_id
+  const account = await env.DB.prepare(
+    `SELECT a.id, a.username, a.study_id FROM sessions s JOIN accounts a ON a.id = s.account_id
      WHERE s.token_hash = ? AND s.expires_at > datetime('now')`
   ).bind(await sha256(token)).first();
+  if (!account) return null;
+  const p = await env.DB.prepare(
+    `SELECT consent_at, profile_at, lextale_at FROM participants WHERE study_id = ?`
+  ).bind(account.study_id).first();
+  return { id: account.id, username: account.username, studyId: account.study_id, ...p };
 }
 
 async function requireUser(request, env) {
@@ -111,10 +118,10 @@ async function requireUser(request, env) {
   return user;
 }
 
-async function startSession(request, env, userId) {
+async function startSession(request, env, accountId) {
   const token = randomHex(32);
-  await env.DB.prepare(`INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, datetime('now', ?))`)
-    .bind(await sha256(token), userId, `+${SESSION_DAYS} days`).run();
+  await env.DB.prepare(`INSERT INTO sessions (token_hash, account_id, expires_at) VALUES (?, ?, datetime('now', ?))`)
+    .bind(await sha256(token), accountId, `+${SESSION_DAYS} days`).run();
   return sessionCookie(request, token, SESSION_DAYS * 86400);
 }
 
@@ -135,11 +142,16 @@ async function register(request, env) {
     throw new HttpError(403, "Der Einladungscode stimmt nicht");
   }
   const id = crypto.randomUUID();
+  // A second, independent random id. Nothing about it can be derived from the nickname.
+  const studyId = crypto.randomUUID();
   const salt = randomHex(16);
   const pwHash = await hashPassword(password, salt);
   try {
-    await env.DB.prepare(`INSERT INTO users (id, username, pw_hash, pw_salt) VALUES (?, ?, ?, ?)`)
-      .bind(id, username, pwHash, salt).run();
+    await env.DB.batch([
+      env.DB.prepare(`INSERT INTO accounts (id, username, pw_hash, pw_salt, study_id) VALUES (?, ?, ?, ?, ?)`)
+        .bind(id, username, pwHash, salt, studyId),
+      env.DB.prepare(`INSERT INTO participants (study_id) VALUES (?)`).bind(studyId),
+    ]);
   } catch (e) {
     if (String(e.message).includes("UNIQUE")) throw new HttpError(409, "Den Nickname gibt's schon. Wolltest du dich vielleicht anmelden?");
     throw e;
@@ -149,7 +161,7 @@ async function register(request, env) {
 
 async function login(request, env) {
   const body = await readJson(request);
-  const user = await env.DB.prepare(`SELECT id, pw_hash, pw_salt FROM users WHERE username = ?`)
+  const user = await env.DB.prepare(`SELECT id, pw_hash, pw_salt FROM accounts WHERE username = ?`)
     .bind(String(body.username || "").trim().replace(/\s+/g, " ")).first();
   // Hash even for unknown users so response time doesn't reveal which nicknames exist.
   const hash = await hashPassword(String(body.password || ""), user ? user.pw_salt : "00".repeat(16));
@@ -167,12 +179,12 @@ async function logout(request, env) {
 
 async function progress(env, user) {
   const [done, opened, tickets] = await env.DB.batch([
-    env.DB.prepare(`SELECT item_id FROM annotations WHERE user_id = ?`).bind(user.id),
-    env.DB.prepare(`SELECT chest_id, rewards FROM chests WHERE user_id = ?`).bind(user.id),
-    env.DB.prepare(`SELECT number, reward_id FROM lottery_tickets WHERE user_id = ?`).bind(user.id),
+    env.DB.prepare(`SELECT item_id FROM annotations WHERE study_id = ?`).bind(user.studyId),
+    env.DB.prepare(`SELECT chest_id, rewards FROM chests WHERE account_id = ?`).bind(user.id),
+    env.DB.prepare(`SELECT number, reward_id FROM lottery_tickets WHERE account_id = ?`).bind(user.id),
   ]);
   const doneIds = new Set(done.results.map((r) => r.item_id));
-  const next = orderFor(user.id).find((it) => !doneIds.has(it.id)) || null;
+  const next = orderFor(user.studyId).find((it) => !doneIds.has(it.id)) || null;
   const openedMap = new Map(opened.results.map((r) => [r.chest_id, JSON.parse(r.rewards)]));
   const ticketMap = new Map(tickets.results.map((t) => [t.reward_id, t.number]));
   const count = doneIds.size;
@@ -205,7 +217,8 @@ function presentReward(chest, stored, ticketMap) {
 
 async function consent(request, env) {
   const user = await requireUser(request, env);
-  await env.DB.prepare(`UPDATE users SET consent_at = COALESCE(consent_at, datetime('now')) WHERE id = ?`).bind(user.id).run();
+  await env.DB.prepare(`UPDATE participants SET consent_at = COALESCE(consent_at, datetime('now')) WHERE study_id = ?`)
+    .bind(user.studyId).run();
   return json({ ok: true });
 }
 
@@ -217,8 +230,8 @@ async function saveProfile(request, env) {
   if (!Number.isInteger(age) || age < 16 || age > 99) throw new HttpError(422, "Bitte gib dein Alter an (16–99)");
   const language = String(body.native_language || "").trim().replace(/\s+/g, " ");
   if (language.length < 1 || language.length > 60) throw new HttpError(422, "Bitte gib deine Muttersprache an");
-  await env.DB.prepare(`UPDATE users SET age = ?, native_language = ?, profile_at = datetime('now') WHERE id = ?`)
-    .bind(age, language, user.id).run();
+  await env.DB.prepare(`UPDATE participants SET age = ?, native_language = ?, profile_at = datetime('now') WHERE study_id = ?`)
+    .bind(age, language, user.studyId).run();
   return json(await progress(env, { ...user, profile_at: "now" }));
 }
 
@@ -239,10 +252,10 @@ async function submitLextale(request, env) {
   const score = lextaleScore(LEXTALE, answers);
   await env.DB.batch([
     ...LEXTALE.map((it) => env.DB.prepare(
-      `INSERT OR REPLACE INTO lextale_responses (user_id, idx, item, is_word, answer, rt_ms) VALUES (?, ?, ?, ?, ?, ?)`
-    ).bind(user.id, it.idx, it.item, it.word ? 1 : 0, answers.get(it.idx) ? 1 : 0, rts.get(it.idx))),
-    env.DB.prepare(`UPDATE users SET lextale_score = ?, lextale_at = datetime('now') WHERE id = ? AND lextale_at IS NULL`)
-      .bind(score, user.id),
+      `INSERT OR REPLACE INTO lextale_responses (study_id, idx, item, is_word, answer, rt_ms) VALUES (?, ?, ?, ?, ?, ?)`
+    ).bind(user.studyId, it.idx, it.item, it.word ? 1 : 0, answers.get(it.idx) ? 1 : 0, rts.get(it.idx))),
+    env.DB.prepare(`UPDATE participants SET lextale_score = ?, lextale_at = datetime('now') WHERE study_id = ? AND lextale_at IS NULL`)
+      .bind(score, user.studyId),
   ]);
   return json({ score, ...(await progress(env, { ...user, lextale_at: "now" })) });
 }
@@ -257,9 +270,9 @@ async function annotate(request, env) {
   if (!SCALE_VALUES.has(rating)) throw new HttpError(422, "Ungültige Bewertung");
   const rt = Number.isFinite(body.rt_ms) ? Math.max(0, Math.min(Math.round(body.rt_ms), 3_600_000)) : null;
   await env.DB.prepare(
-    `INSERT INTO annotations (user_id, item_id, rating, rt_ms, sentence, word, word_start) VALUES (?, ?, ?, ?, ?, ?, ?)
-     ON CONFLICT (user_id, item_id) DO UPDATE SET rating = excluded.rating, rt_ms = excluded.rt_ms, updated_at = datetime('now')`
-  ).bind(user.id, item.id, rating, rt, item.sentence, item.word, item.start).run();
+    `INSERT INTO annotations (study_id, item_id, rating, rt_ms, sentence, word, word_start) VALUES (?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT (study_id, item_id) DO UPDATE SET rating = excluded.rating, rt_ms = excluded.rt_ms, updated_at = datetime('now')`
+  ).bind(user.studyId, item.id, rating, rt, item.sentence, item.word, item.start).run();
   return json(await progress(env, user));
 }
 
@@ -267,10 +280,10 @@ async function annotate(request, env) {
 async function undo(request, env) {
   const user = await requireUser(request, env);
   const last = await env.DB.prepare(
-    `SELECT item_id, rating FROM annotations WHERE user_id = ? ORDER BY rowid DESC LIMIT 1`
-  ).bind(user.id).first();
+    `SELECT item_id, rating FROM annotations WHERE study_id = ? ORDER BY rowid DESC LIMIT 1`
+  ).bind(user.studyId).first();
   if (!last) throw new HttpError(409, "Da gibt's nichts zum Rückgängigmachen");
-  await env.DB.prepare(`DELETE FROM annotations WHERE user_id = ? AND item_id = ?`).bind(user.id, last.item_id).run();
+  await env.DB.prepare(`DELETE FROM annotations WHERE study_id = ? AND item_id = ?`).bind(user.studyId, last.item_id).run();
   const state = await progress(env, user);
   const item = ITEM_BY_ID.get(last.item_id);
   if (item) state.next = { ...publicItem(item), previous: last.rating };
@@ -292,22 +305,22 @@ async function openChest(request, env, chestId) {
   const user = await requireUser(request, env);
   const chest = CHESTS.find((c) => c.id === chestId);
   if (!chest) throw new HttpError(404, "Diese Truhe gibt's nicht");
-  const { n } = await env.DB.prepare(`SELECT COUNT(*) AS n FROM annotations WHERE user_id = ?`).bind(user.id).first();
+  const { n } = await env.DB.prepare(`SELECT COUNT(*) AS n FROM annotations WHERE study_id = ?`).bind(user.studyId).first();
   if (n < chest.at) throw new HttpError(403, `Bewerte noch ${chest.at - n} Wörter, dann kannst du die Truhe öffnen`);
 
   const snapshot = draw(chest).map((r) => ({ id: r.id, emoji: r.emoji, title: r.title, text: r.text, media: r.media, lottery: !!r.lottery }));
   // DO NOTHING keeps the first draw if the chest was already opened (e.g. double tap, second device).
-  await env.DB.prepare(`INSERT INTO chests (user_id, chest_id, rewards) VALUES (?, ?, ?) ON CONFLICT DO NOTHING`)
+  await env.DB.prepare(`INSERT INTO chests (account_id, chest_id, rewards) VALUES (?, ?, ?) ON CONFLICT DO NOTHING`)
     .bind(user.id, chest.id, JSON.stringify(snapshot)).run();
-  const row = await env.DB.prepare(`SELECT rewards FROM chests WHERE user_id = ? AND chest_id = ?`).bind(user.id, chest.id).first();
+  const row = await env.DB.prepare(`SELECT rewards FROM chests WHERE account_id = ? AND chest_id = ?`).bind(user.id, chest.id).first();
   const rewards = JSON.parse(row.rewards);
   const lottery = rewards.filter((r) => r.lottery || chest.rewards.find((c) => c.id === r.id)?.lottery);
   if (lottery.length) {
     await env.DB.batch(lottery.map((r) =>
-      env.DB.prepare(`INSERT INTO lottery_tickets (user_id, chest_id, reward_id) VALUES (?, ?, ?) ON CONFLICT DO NOTHING`)
+      env.DB.prepare(`INSERT INTO lottery_tickets (account_id, chest_id, reward_id) VALUES (?, ?, ?) ON CONFLICT DO NOTHING`)
         .bind(user.id, chest.id, r.id)));
   }
-  const tickets = await env.DB.prepare(`SELECT number, reward_id FROM lottery_tickets WHERE user_id = ?`).bind(user.id).all();
+  const tickets = await env.DB.prepare(`SELECT number, reward_id FROM lottery_tickets WHERE account_id = ?`).bind(user.id).all();
   const ticketMap = new Map(tickets.results.map((t) => [t.reward_id, t.number]));
   return json({ id: chest.id, rewards: rewards.map((r) => presentReward(chest, r, ticketMap)) });
 }
@@ -315,9 +328,10 @@ async function openChest(request, env, chestId) {
 async function leaderboard(request, env) {
   await requireUser(request, env);
   if (!cheers.leaderboard) return json({ enabled: false, rows: [] });
+  // The one participant-facing place where a nickname is shown next to a word count.
   const { results } = await env.DB.prepare(
-    `SELECT u.username, COUNT(a.item_id) AS count FROM users u JOIN annotations a ON a.user_id = u.id
-     GROUP BY u.id ORDER BY count DESC, MAX(a.rowid) ASC LIMIT 20`
+    `SELECT a.username, COUNT(n.item_id) AS count FROM accounts a JOIN annotations n ON n.study_id = a.study_id
+     GROUP BY a.id ORDER BY count DESC, MAX(n.rowid) ASC LIMIT 20`
   ).all();
   return json({ enabled: true, rows: results });
 }
@@ -350,35 +364,45 @@ function requireAdmin(request, env) {
   if (!env.ADMIN_TOKEN || !timingSafeEqual(token, env.ADMIN_TOKEN)) throw new HttpError(401, "Admin-Token erforderlich");
 }
 
+// Two independent queries that are never joined: the study data carries no nickname, the
+// reward list carries no study data. Handing out rewards needs names; analysing data doesn't.
 async function adminOverview(request, env) {
   requireAdmin(request, env);
-  const [users, chests, tickets] = await env.DB.batch([
+  const [participants, chests, tickets] = await env.DB.batch([
     env.DB.prepare(
-      `SELECT u.id, u.username, u.created_at, u.consent_at, u.age, u.native_language, u.lextale_score, COUNT(a.item_id) AS count, MAX(a.updated_at) AS last_active
-       FROM users u LEFT JOIN annotations a ON a.user_id = u.id GROUP BY u.id ORDER BY count DESC`
+      `SELECT p.study_id, p.created_at, p.consent_at, p.age, p.native_language, p.lextale_score,
+              COUNT(a.item_id) AS count, MAX(a.updated_at) AS last_active
+       FROM participants p LEFT JOIN annotations a ON a.study_id = p.study_id
+       GROUP BY p.study_id ORDER BY count DESC`
     ),
-    env.DB.prepare(`SELECT user_id, chest_id, rewards, opened_at FROM chests`),
-    env.DB.prepare(`SELECT number, user_id, reward_id FROM lottery_tickets ORDER BY number`),
+    env.DB.prepare(
+      `SELECT a.username, c.chest_id, c.rewards, c.opened_at FROM chests c JOIN accounts a ON a.id = c.account_id`
+    ),
+    env.DB.prepare(
+      `SELECT t.number, a.username, t.reward_id FROM lottery_tickets t JOIN accounts a ON a.id = t.account_id
+       ORDER BY t.number`
+    ),
   ]);
-  const ticketsByUser = new Map();
+  const ticketsByName = new Map();
   for (const t of tickets.results) {
-    if (!ticketsByUser.has(t.user_id)) ticketsByUser.set(t.user_id, new Map());
-    ticketsByUser.get(t.user_id).set(t.reward_id, t.number);
+    if (!ticketsByName.has(t.username)) ticketsByName.set(t.username, new Map());
+    ticketsByName.get(t.username).set(t.reward_id, t.number);
   }
-  const rewardsByUser = new Map();
+  const rewardsByName = new Map();
   for (const c of chests.results) {
     const chest = CHESTS.find((x) => x.id === c.chest_id) || { rewards: [] };
     const list = JSON.parse(c.rewards).map((r) => ({ chest: c.chest_id, opened_at: c.opened_at,
-      ...presentReward(chest, r, ticketsByUser.get(c.user_id) || new Map()) }));
-    rewardsByUser.set(c.user_id, [...(rewardsByUser.get(c.user_id) || []), ...list]);
+      ...presentReward(chest, r, ticketsByName.get(c.username) || new Map()) }));
+    rewardsByName.set(c.username, [...(rewardsByName.get(c.username) || []), ...list]);
   }
   return json({
     minimum: settings.minimum,
     target: settings.target,
     total: ITEMS.length,
     chests: CHESTS.map(({ id, at, name }) => ({ id, at, name })),
-    users: users.results.map((u) => ({ ...u, rewards: rewardsByUser.get(u.id) || [] })),
-    tickets: tickets.results.map((t) => ({ ...t, username: users.results.find((u) => u.id === t.user_id)?.username })),
+    participants: participants.results,
+    winners: [...rewardsByName].map(([username, rewards]) => ({ username, rewards })),
+    tickets: tickets.results,
   });
 }
 
@@ -387,20 +411,20 @@ const csvCell = (v) => (v == null ? "" : /[",\n\r]/.test(String(v)) ? `"${String
 async function adminCsv(request, env) {
   requireAdmin(request, env);
   const { results } = await env.DB.prepare(
-    `SELECT a.user_id, u.username, u.age, u.native_language, u.lextale_score, a.item_id, a.word, a.word_start, a.sentence, a.rating, a.rt_ms, a.created_at, a.updated_at
-     FROM annotations a JOIN users u ON u.id = a.user_id ORDER BY u.username, a.rowid`
+    `SELECT a.study_id, p.age, p.native_language, p.lextale_score, a.item_id, a.word, a.word_start, a.sentence, a.rating, a.rt_ms, a.created_at, a.updated_at
+     FROM annotations a JOIN participants p ON p.study_id = a.study_id ORDER BY a.study_id, a.rowid`
   ).all();
-  const cols = ["user_id", "username", "age", "native_language", "lextale_score", "item_id", "word", "word_start", "sentence", "rating", "rt_ms", "created_at", "updated_at"];
+  const cols = ["study_id", "age", "native_language", "lextale_score", "item_id", "word", "word_start", "sentence", "rating", "rt_ms", "created_at", "updated_at"];
   return csvResponse("annotations", cols, results);
 }
 
 async function adminLextaleCsv(request, env) {
   requireAdmin(request, env);
   const { results } = await env.DB.prepare(
-    `SELECT r.user_id, u.username, r.idx, r.item, r.is_word, r.answer, (r.is_word = r.answer) AS correct, r.rt_ms
-     FROM lextale_responses r JOIN users u ON u.id = r.user_id ORDER BY u.username, r.idx`
+    `SELECT r.study_id, r.idx, r.item, r.is_word, r.answer, (r.is_word = r.answer) AS correct, r.rt_ms
+     FROM lextale_responses r ORDER BY r.study_id, r.idx`
   ).all();
-  return csvResponse("lextale", ["user_id", "username", "idx", "item", "is_word", "answer", "correct", "rt_ms"], results);
+  return csvResponse("lextale", ["study_id", "idx", "item", "is_word", "answer", "correct", "rt_ms"], results);
 }
 
 function csvResponse(name, cols, rows) {
@@ -419,12 +443,12 @@ async function adminResetPassword(request, env) {
   const body = await readJson(request);
   const password = String(body.password || "");
   if (password.length < 4) throw new HttpError(422, "Das Passwort braucht mindestens 4 Zeichen");
-  const user = await env.DB.prepare(`SELECT id FROM users WHERE username = ?`).bind(String(body.username || "").trim()).first();
+  const user = await env.DB.prepare(`SELECT id FROM accounts WHERE username = ?`).bind(String(body.username || "").trim()).first();
   if (!user) throw new HttpError(404, "Diesen Nickname gibt's nicht");
   const salt = randomHex(16);
   await env.DB.batch([
-    env.DB.prepare(`UPDATE users SET pw_hash = ?, pw_salt = ? WHERE id = ?`).bind(await hashPassword(password, salt), salt, user.id),
-    env.DB.prepare(`DELETE FROM sessions WHERE user_id = ?`).bind(user.id),
+    env.DB.prepare(`UPDATE accounts SET pw_hash = ?, pw_salt = ? WHERE id = ?`).bind(await hashPassword(password, salt), salt, user.id),
+    env.DB.prepare(`DELETE FROM sessions WHERE account_id = ?`).bind(user.id),
   ]);
   return json({ ok: true });
 }
