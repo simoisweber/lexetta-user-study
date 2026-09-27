@@ -133,7 +133,7 @@ function showAuth() {
     invite.hidden = !(m === "register" && config.needsInvite);
     $(".register-only", root).hidden = m !== "register";
     form.password.autocomplete = m === "register" ? "new-password" : "current-password";
-    $(".label", root).textContent = m === "register" ? "Los geht's" : "Weiterspielen";
+    $(".label", root).textContent = m === "register" ? "Weiter" : "Weiterspielen";
     $(".form-error", root).textContent = "";
   }
   $$(".tab", root).forEach((t) => t.addEventListener("click", () => setMode(t.dataset.mode)));
