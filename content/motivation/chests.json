@@ -17,26 +17,11 @@
       "pick": "one",
       "rewards": [
         {
-          "id": "hug",
-          "weight": 2,
-          "emoji": "🤗",
-          "title": "Eine feste Umarmung",
-          "text": "Persönlich einzulösen. Läuft nie ab."
-        },
-        {
           "id": "dog-video",
-          "weight": 2,
           "emoji": "🐶",
           "title": "Liebe Grüße von meinem Hund",
           "text": "Wuff! (Übersetzt: Danke und mach weiter so!)",
           "media": { "type": "video", "src": "/rewards/dog.mp4" }
-        },
-        {
-          "id": "manner",
-          "weight": 1,
-          "emoji": "🧇",
-          "title": "Eine Packung Manner Schnitten",
-          "text": "Kriegst du, wenn wir uns das nächste Mal sehen."
         }
       ]
     },
@@ -47,11 +32,11 @@
       "look": "silver",
       "pick": "one",
       "rewards": [
-        { "id": "mozartkugeln", "emoji": "🍫", "title": "Mozartkugeln", "text": "Sehr österreichisch, sehr rund. Kriegst du, wenn wir uns das nächste Mal sehen." },
+        { "id": "mannerwaffeln", "emoji": "🧇", "title": "Manner Waffeln", "text": "Rosa Packerl, Haselnusscreme, ein Wiener Klassiker. Kriegst du, wenn wir uns das nächste Mal sehen." },
         { "id": "pombaeren",    "emoji": "🐻", "title": "Ein Sackerl Pombären", "text": "Knusprige Bärli, alle für dich. Kriegst du, wenn wir uns das nächste Mal sehen." },
         { "id": "soletti",      "emoji": "🥨", "title": "Soletti Salzstangerl", "text": "Der Klassiker für jeden Filmabend. Kriegst du, wenn wir uns das nächste Mal sehen." },
-        { "id": "almdudler",    "emoji": "🥤", "title": "Ein kaltes Almdudler", "text": "Wenn die kan Almdudler ham, geh i wieder ham. Kriegst du, wenn wir uns das nächste Mal sehen." },
-        { "id": "napoli",       "emoji": "🍬", "title": "Napoli Dragee Keksi", "text": "Bunt und brandgefährlich, weil man einfach nimmer aufhören kann. Kriegst du, wenn wir uns das nächste Mal sehen." }
+        { "id": "gummibaeren",  "emoji": "🧸", "title": "Ein Sackerl Gummibären", "text": "Bunt, weich und viel zu schnell weg. Kriegst du, wenn wir uns das nächste Mal sehen." },
+        { "id": "schokolade",   "emoji": "🍫", "title": "Eine Tafel Schokolade", "text": "Eine ganze Tafel, nur für dich. Kriegst du, wenn wir uns das nächste Mal sehen." }
       ]
     },
     {
@@ -78,12 +63,6 @@
       "look": "diamond",
       "pick": "all",
       "rewards": [
-        {
-          "id": "wraps",
-          "emoji": "🌯",
-          "title": "Einladung: Wrap-Abend bei mir",
-          "text": "Du, ich und viel zu viele Wraps. Schreib mir und wir machen uns einen Termin aus!"
-        },
         {
           "id": "lego-ticket-2",
           "emoji": "🎟️",

@@ -93,8 +93,8 @@ Open `https://<your-domain>/admin.html` and enter the `ADMIN_TOKEN`. You get:
 
 - **Studiendaten**: per `study_id` (no nickname) age, mother tongue, LexTALE score, word counts
   (valid ≥ 100, done ≥ 200) and last activity,
-- **Belohnungen**: which rewards each *nickname* won (so you know who gets which snack / hug /
-  wrap night), with no study data next to it,
+- **Belohnungen**: which rewards each *nickname* won (so you know who gets which snack or the
+  LEGO raffle), with no study data next to it,
 - the lottery ticket list plus a "Draw a winner" button,
 - CSV export of all annotations (`study_id, age, native_language, lextale_score, item_id, word, word_start, sentence, rating, rt_ms, …`).
   `rt_ms` is the time from the sentence appearing to the tap, excluding time spent in another app,
